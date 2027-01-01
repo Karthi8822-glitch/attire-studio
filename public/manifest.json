@@ -1,0 +1,20 @@
+{
+  "name": "Attire Studio",
+  "short_name": "Attire",
+  "description": "AI Personal Stylist & Digital Wardrobe — wear more, wonder less.",
+  "start_url": "/dashboard",
+  "scope": "/",
+  "display": "standalone",
+  "orientation": "portrait-primary",
+  "background_color": "#F8F5EF",
+  "theme_color": "#374B3B",
+  "categories": ["lifestyle", "fashion", "utilities"],
+  "icons": [
+    {
+      "src": "/icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}

@@ -1,0 +1,139 @@
+@import "tailwindcss";
+
+@theme inline {
+  --color-paper: #F8F5EF;
+  --color-surface: #FFFDF9;
+  --color-forest: #374B3B;
+  --color-sage: #DFEBC3;
+  --color-sand: #EDDBCB;
+  --color-ink: #252A24;
+  --color-muted: #666C61;
+  --color-line: #DDD9CE;
+  --color-danger: #9B3F36;
+  --font-serif: var(--font-cormorant), Georgia, "Times New Roman", serif;
+  --font-sans: var(--font-dm-sans), -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+}
+
+:root {
+  --paper: #F8F5EF;
+  --surface: #FFFDF9;
+  --forest: #374B3B;
+  --forest-soft: #E8ECE0;
+  --sage: #DFEBC3;
+  --sand: #EDDBCB;
+  --ink: #252A24;
+  --muted: #666C61;
+  --line: #DDD9CE;
+  --line-subtle: #EAE6DC;
+  --danger: #9B3F36;
+  --radius: 0.75rem;
+}
+
+* {
+  box-sizing: border-box;
+  border-color: var(--line);
+}
+
+html {
+  background-color: var(--paper);
+  color: var(--ink);
+  scroll-behavior: smooth;
+}
+
+body {
+  background-color: var(--paper);
+  color: var(--ink);
+  font-family: var(--font-dm-sans), -apple-system, BlinkMacSystemFont, sans-serif;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  overflow-x: hidden;
+}
+
+h1, h2, h3, h4, .font-editorial {
+  font-family: var(--font-cormorant), Georgia, serif;
+}
+
+/* Subtle custom scrollbars for editorial feel */
+::-webkit-scrollbar {
+  width: 7px;
+  height: 7px;
+}
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+::-webkit-scrollbar-thumb {
+  background: #CECBC0;
+  border-radius: 999px;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: #B0AC9E;
+}
+
+/* Accessible focus ring */
+:focus-visible {
+  outline: 2px solid var(--forest);
+  outline-offset: 2px;
+}
+
+/* Respect reduced motion */
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}
+
+.studio-reduce-motion *,
+.studio-reduce-motion *::before,
+.studio-reduce-motion *::after {
+  animation-duration: 0.01ms !important;
+  animation-iteration-count: 1 !important;
+  transition-duration: 0.01ms !important;
+}
+
+/* Editorial button/surface helpers */
+.editorial-card {
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 14px;
+}
+
+.editorial-input {
+  width: 100%;
+  border: 1px solid var(--line);
+  background: var(--surface);
+  color: var(--ink);
+  border-radius: 10px;
+  padding: 0.625rem 0.875rem;
+  font-size: 0.875rem;
+  transition: border-color 150ms ease, box-shadow 150ms ease;
+}
+
+.editorial-input:focus {
+  border-color: var(--forest);
+  outline: none;
+  box-shadow: 0 0 0 3px rgba(55, 75, 59, 0.12);
+}
+
+.editorial-input::placeholder {
+  color: #8D9288;
+}
+
+.text-balance {
+  text-wrap: balance;
+}
+
+/* Print / flat-lay canvas */
+.canvas-checker {
+  background-image:
+    linear-gradient(45deg, #ebe7de 25%, transparent 25%),
+    linear-gradient(-45deg, #ebe7de 25%, transparent 25%),
+    linear-gradient(45deg, transparent 75%, #ebe7de 75%),
+    linear-gradient(-45deg, transparent 75%, #ebe7de 75%);
+  background-size: 16px 16px;
+  background-position: 0 0, 0 8px, 8px -8px, -8px 0px;
+}

@@ -1,0 +1,132 @@
+"use client";
+
+import React, { useState } from "react";
+import Link from "next/link";
+import { useRouter } from "next/navigation";
+import { getSupabaseBrowserClient } from "@/lib/supabase/client";
+import { useStudio } from "@/components/providers/studio-provider";
+import { Button } from "@/components/ui/button";
+import { Badge } from "@/components/ui/badge";
+
+export default function LoginPage() {
+  const router = useRouter();
+  const { capabilities, toast } = useStudio();
+  const [email, setEmail] = useState("");
+  const [password, setPassword] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+
+  async function handleLogin(e: React.FormEvent) {
+    e.preventDefault();
+    setError("");
+    const supabase = getSupabaseBrowserClient();
+    if (!supabase) {
+      setError("Supabase auth is not configured in this environment yet. You can continue immediately in Local Workspace mode.");
+      return;
+    }
+    setBusy(true);
+    try {
+      const { error: err } = await supabase.auth.signInWithPassword({ email, password });
+      if (err) throw err;
+      toast("Welcome back to Attire Studio.", "success");
+      router.push("/dashboard");
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Could not sign in.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <div className="grid min-h-screen grid-cols-1 bg-[#F8F5EF] lg:grid-cols-2">
+      <div className="flex flex-col justify-center px-6 py-12 sm:px-12 lg:px-16">
+        <div className="mx-auto w-full max-w-md">
+          <Link href="/" className="font-serif text-3xl font-semibold tracking-tight text-[#252A24]">
+            attire<span className="text-[#7E9263]">.</span>
+          </Link>
+
+          <div className="mt-8">
+            <h1 className="font-serif text-4xl font-medium text-[#252A24]">Sign in</h1>
+            <p className="mt-2 text-sm text-[#666C61]">
+              Access your private digital wardrobe and synced outfit plans.
+            </p>
+          </div>
+
+          {!capabilities.supabaseConfigured && (
+            <div className="mt-5 rounded-xl border border-[#DDD9CE] bg-[#EDDBCB]/55 p-4 text-xs leading-relaxed text-[#4C4338]">
+              <Badge variant="sand" className="mb-2">Local Mode Available</Badge>
+              <p>
+                Cloud authentication keys (`NEXT_PUBLIC_SUPABASE_URL` / `NEXT_PUBLIC_SUPABASE_ANON_KEY`)
+                aren&apos;t connected yet. Use the local browser workspace to try every feature right now.
+              </p>
+              <Button variant="outline" size="sm" className="mt-3" asChild>
+                <Link href="/dashboard">Continue in Local Workspace</Link>
+              </Button>
+            </div>
+          )}
+
+          <form onSubmit={handleLogin} className="mt-6 space-y-4">
+            <div>
+              <label htmlFor="email" className="mb-1.5 block text-xs font-medium text-[#444A40]">
+                Email address
+              </label>
+              <input
+                id="email"
+                type="email"
+                required
+                value={email}
+                onChange={(e) => setEmail(e.target.value)}
+                placeholder="you@example.com"
+                className="editorial-input"
+              />
+            </div>
+
+            <div>
+              <label htmlFor="password" className="mb-1.5 block text-xs font-medium text-[#444A40]">
+                Password
+              </label>
+              <input
+                id="password"
+                type="password"
+                required
+                minLength={6}
+                value={password}
+                onChange={(e) => setPassword(e.target.value)}
+                placeholder="Enter your password"
+                className="editorial-input"
+              />
+            </div>
+
+            {error && (
+              <div className="rounded-lg border border-[#E4C2BE] bg-[#FBF2F1] px-3.5 py-2.5 text-xs text-[#9B3F36]">
+                {error}
+              </div>
+            )}
+
+            <Button type="submit" className="w-full" size="lg" disabled={busy}>
+              {busy ? "Signing in…" : "Sign in"}
+            </Button>
+          </form>
+
+          <p className="mt-6 text-center text-sm text-[#666C61]">
+            New to Attire Studio?{" "}
+            <Link href="/signup" className="font-medium text-[#374B3B] underline-offset-4 hover:underline">
+              Create an account
+            </Link>
+          </p>
+        </div>
+      </div>
+
+      <div className="hidden p-6 lg:block">
+        <div className="relative h-full overflow-hidden rounded-[22px] border border-[#DDD9CE]">
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img
+            src="/images/hero-editorial.jpg"
+            alt="Attire Studio wardrobe edit"
+            className="h-full w-full object-cover"
+          />
+        </div>
+      </div>
+    </div>
+  );
+}
