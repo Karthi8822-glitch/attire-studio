@@ -1,8 +1,9 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { z } from "zod";
+import { generateAiTextOrJson } from "@/lib/ai-server";
 import { buildLocalStylistReply, validateOutfitIds } from "@/lib/engine";
 import { checkRateLimit } from "@/lib/rate-limit";
-import { getDailyAiLimit, isOpenAIConfigured, isSupabaseConfigured } from "@/lib/supabase/env";
+import { getActiveAiProvider, getDailyAiLimit, isSupabaseConfigured } from "@/lib/supabase/env";
 import { getSupabaseServerClient } from "@/lib/supabase/server";
 import type { CulturePreference, Garment, RecommendedOutfitDraft, SuggestedPurchase } from "@/lib/types";
 import { uid } from "@/lib/utils";
@@ -75,7 +76,6 @@ export async function POST(request: NextRequest) {
     const culturePref: CulturePreference = profile?.culture_preference || "Balanced";
     const temp = weather?.temperature ?? null;
 
-    // Load authoritative wardrobe from DB when signed in so users can never spoof foreign IDs
     let authoritativeItems: Garment[] = items.map((g) => ({
       ...g,
       brand: "",
@@ -122,7 +122,6 @@ export async function POST(request: NextRequest) {
       }
     }
 
-    // If OpenAI is not configured (or DB user hit daily quota), return honest local mode reply
     const fallback = (reason?: string) => {
       const local = buildLocalStylistReply(question, authoritativeItems, {
         temp,
@@ -131,18 +130,18 @@ export async function POST(request: NextRequest) {
       });
       return NextResponse.json({
         mode: "local",
-        notice: reason || "OpenAI API key is not configured on this server. Using deterministic local wardrobe rules.",
+        provider: "local",
+        notice: reason || "No AI API key is configured on this server. Using deterministic local wardrobe rules.",
         text: local.text,
         recommended_outfits: local.outfits,
         optional_purchases: local.purchases,
       });
     };
 
-    if (!isOpenAIConfigured()) {
+    if (getActiveAiProvider() === "none") {
       return fallback();
     }
 
-    // Check daily quota in DB when authenticated
     const dailyLimit = getDailyAiLimit();
     if (supabase && userId) {
       const since = new Date(Date.now() - 86_400_000).toISOString();
@@ -150,7 +149,6 @@ export async function POST(request: NextRequest) {
         .from("ai_usage_logs")
         .select("id", { count: "exact", head: true })
         .eq("user_id", userId)
-        .eq("mode", "openai")
         .gte("created_at", since);
       if ((count || 0) >= dailyLimit) {
         return fallback(`Daily AI limit (${dailyLimit}) reached. Falling back to local wardrobe rules.`);
@@ -172,7 +170,6 @@ export async function POST(request: NextRequest) {
         wears: g.wears,
       }));
 
-    const model = process.env.OPENAI_MODEL || "gpt-4o-mini";
     const systemPrompt = `You are Attire Studio's supportive, body-neutral luxury personal stylist supporting both Western and Indian fashion.
 STRICT RULES:
 1. Recommend outfits ONLY using exact garment IDs from the provided "available_wardrobe" list. NEVER invent garment IDs or claim an unowned item is owned.
@@ -200,43 +197,25 @@ STRICT RULES:
   ]
 }`;
 
-    const aiRes = await fetch("https://api.openai.com/v1/chat/completions", {
-      method: "POST",
-      headers: {
-        Authorization: `Bearer ${process.env.OPENAI_API_KEY}`,
-        "Content-Type": "application/json",
-      },
-      body: JSON.stringify({
-        model,
-        response_format: { type: "json_object" },
-        temperature: 0.55,
-        max_tokens: 750,
-        messages: [
-          { role: "system", content: systemPrompt },
-          ...history.slice(-6).map((m) => ({ role: m.role, content: m.content })),
-          {
-            role: "user",
-            content: JSON.stringify({
-              question,
-              profile,
-              weather,
-              available_wardrobe: availableSlim,
-            }),
-          },
-        ],
+    const aiResult = await generateAiTextOrJson({
+      systemPrompt,
+      userPrompt: JSON.stringify({
+        question,
+        profile,
+        weather,
+        available_wardrobe: availableSlim,
       }),
-      signal: AbortSignal.timeout(25_000),
+      history,
+      jsonMode: true,
+      temperature: 0.55,
+      maxTokens: 900,
     });
 
-    if (!aiRes.ok) {
+    if (!aiResult) {
       return fallback("Live AI request returned an error. Showing local wardrobe suggestions instead.");
     }
 
-    const aiJson = await aiRes.json();
-    const content = aiJson.choices?.[0]?.message?.content;
-    if (!content) return fallback("AI response was empty. Showing local wardrobe suggestions.");
-
-    const parsedOut = JSON.parse(content) as {
+    let parsedOut: {
       text?: string;
       recommended_outfits?: Array<{
         name?: string;
@@ -248,7 +227,13 @@ STRICT RULES:
       optional_purchases?: SuggestedPurchase[];
     };
 
-    // Strict server-side ownership validation for every single returned garment ID
+    try {
+      const cleaned = aiResult.text.replace(/^```json\s*/i, "").replace(/```\s*$/, "").trim();
+      parsedOut = JSON.parse(cleaned);
+    } catch {
+      return fallback("AI response could not be parsed cleanly. Showing local wardrobe suggestions.");
+    }
+
     const validatedOutfits: RecommendedOutfitDraft[] = (parsedOut.recommended_outfits || [])
       .map((o) => {
         const cleanIds = validateOutfitIds(Array.isArray(o.garment_ids) ? o.garment_ids : [], authoritativeItems);
@@ -269,18 +254,23 @@ STRICT RULES:
       .filter((x): x is RecommendedOutfitDraft => x !== null);
 
     if (supabase && userId) {
-      await supabase.from("ai_usage_logs").insert({
-        user_id: userId,
-        endpoint: "/api/stylist",
-        mode: "openai",
-        model,
-        estimated_tokens: Number(aiJson.usage?.total_tokens || 0),
-      });
+      try {
+        await supabase.from("ai_usage_logs").insert({
+          user_id: userId,
+          endpoint: "/api/stylist",
+          mode: "openai",
+          model: `${aiResult.provider}:${aiResult.model}`,
+          estimated_tokens: aiResult.estimatedTokens,
+        });
+      } catch {
+        // non-blocking logging
+      }
     }
 
     return NextResponse.json({
       mode: "openai",
-      model,
+      provider: aiResult.provider,
+      model: aiResult.model,
       text: String(parsedOut.text || "Here are curated looks from your available wardrobe."),
       recommended_outfits: validatedOutfits,
       optional_purchases: Array.isArray(parsedOut.optional_purchases)

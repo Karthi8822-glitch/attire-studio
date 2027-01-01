@@ -1,8 +1,9 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { z } from "zod";
+import { generateAiTextOrJson } from "@/lib/ai-server";
 import { detectWardrobeGaps } from "@/lib/engine";
 import { checkRateLimit } from "@/lib/rate-limit";
-import { isOpenAIConfigured } from "@/lib/supabase/env";
+import { getActiveAiProvider } from "@/lib/supabase/env";
 import type { CulturePreference, Garment } from "@/lib/types";
 
 const ShoppingSchema = z.object({
@@ -32,53 +33,40 @@ export async function POST(request: NextRequest) {
           .join(", ")}. Allocate your ${currency} ${budget.toLocaleString()} budget toward versatile neutrals rather than single-occasion duplicates.`
       : `Your wardrobe already covers core Western/Indian categories. Keep your ${currency} ${budget.toLocaleString()} budget reserved for replacing worn essentials or a single intentional upgrade.`;
 
-    if (!isOpenAIConfigured()) {
+    if (getActiveAiProvider() === "none") {
       return NextResponse.json({
         mode: "local",
-        notice: "No live retailer API or OpenAI key connected. Advice uses local gap detection; prices and stock are never fabricated.",
+        provider: "local",
+        notice: "No live retailer API or AI key connected. Advice uses local gap detection; prices and stock are never fabricated.",
         advice: localAdvice,
         gaps,
       });
     }
 
-    const aiRes = await fetch("https://api.openai.com/v1/chat/completions", {
-      method: "POST",
-      headers: {
-        Authorization: `Bearer ${process.env.OPENAI_API_KEY}`,
-        "Content-Type": "application/json",
-      },
-      body: JSON.stringify({
-        model: process.env.OPENAI_MODEL || "gpt-4o-mini",
-        max_tokens: 400,
-        messages: [
-          {
-            role: "system",
-            content:
-              "You are a mindful wardrobe-first shopping advisor. Never fabricate retailer links, live prices, or stock status. Prioritize using owned garments first, then suggest 2-3 intentional staples within budget.",
-          },
-          {
-            role: "user",
-            content: JSON.stringify({
-              goal,
-              culture,
-              budget: `${currency} ${budget}`,
-              detected_gaps: gaps,
-              wardrobe_count: items.length,
-            }),
-          },
-        ],
+    const aiResult = await generateAiTextOrJson({
+      systemPrompt:
+        "You are a mindful wardrobe-first shopping advisor. Never fabricate retailer links, live prices, or stock status. Prioritize using owned garments first, then suggest 2-3 intentional staples within budget in concise prose.",
+      userPrompt: JSON.stringify({
+        goal,
+        culture,
+        budget: `${currency} ${budget}`,
+        detected_gaps: gaps,
+        wardrobe_count: items.length,
       }),
-      signal: AbortSignal.timeout(20_000),
+      temperature: 0.45,
+      maxTokens: 450,
     });
 
-    if (!aiRes.ok) {
-      return NextResponse.json({ mode: "local", advice: localAdvice, gaps });
+    if (!aiResult) {
+      return NextResponse.json({ mode: "local", provider: "local", advice: localAdvice, gaps });
     }
-    const json = await aiRes.json();
+
     return NextResponse.json({
       mode: "openai",
+      provider: aiResult.provider,
+      model: aiResult.model,
       notice: "Live retailer stock and pricing APIs are not connected — verify current prices directly with retailers.",
-      advice: json.choices?.[0]?.message?.content || localAdvice,
+      advice: aiResult.text,
       gaps,
     });
   } catch {

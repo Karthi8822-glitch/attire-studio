@@ -4,8 +4,26 @@ export function isSupabaseConfigured(): boolean {
   return Boolean(url && key && url.startsWith("https://"));
 }
 
+export function isGeminiConfigured(): boolean {
+  return Boolean(process.env.GEMINI_API_KEY && process.env.GEMINI_API_KEY.trim().length > 10);
+}
+
 export function isOpenAIConfigured(): boolean {
-  return Boolean(process.env.OPENAI_API_KEY && process.env.OPENAI_API_KEY.length > 10);
+  return Boolean(process.env.OPENAI_API_KEY && process.env.OPENAI_API_KEY.trim().length > 10);
+}
+
+export function getActiveAiProvider(): "gemini" | "openai" | "none" {
+  const preferred = (process.env.AI_PROVIDER || "").trim().toLowerCase();
+  if (preferred === "gemini" && isGeminiConfigured()) return "gemini";
+  if (preferred === "openai" && isOpenAIConfigured()) return "openai";
+  if (isGeminiConfigured()) return "gemini";
+  if (isOpenAIConfigured()) return "openai";
+  return "none";
+}
+
+export function getGeminiModel(): string {
+  const configured = (process.env.GEMINI_MODEL || "").trim();
+  return configured || "gemini-2.5-flash";
 }
 
 export function isTryOnConfigured(): boolean {

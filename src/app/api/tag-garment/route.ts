@@ -1,7 +1,8 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { z } from "zod";
+import { generateAiTextOrJson } from "@/lib/ai-server";
 import { checkRateLimit } from "@/lib/rate-limit";
-import { isOpenAIConfigured } from "@/lib/supabase/env";
+import { getActiveAiProvider } from "@/lib/supabase/env";
 
 const TagSchema = z.object({
   imageDataUrl: z.string().max(4_000_000).optional(),
@@ -82,62 +83,48 @@ export async function POST(request: NextRequest) {
     const { imageDataUrl, filename, dominantColor } = parsed.data;
     const heuristic = inferFromFilename(filename, dominantColor);
 
-    if (!isOpenAIConfigured() || !imageDataUrl || !/^data:image\/(jpeg|png|webp);base64,/.test(imageDataUrl)) {
+    if (
+      getActiveAiProvider() === "none" ||
+      !imageDataUrl ||
+      !/^data:image\/(jpeg|png|webp);base64,/.test(imageDataUrl)
+    ) {
       return NextResponse.json({
         mode: "local",
-        notice: isOpenAIConfigured()
-          ? "No image sent — used filename & dominant color heuristic."
-          : "OpenAI Vision not configured — tagged using local color & filename analysis. Please review before saving.",
+        provider: "local",
+        notice:
+          getActiveAiProvider() !== "none"
+            ? "No image sent — used filename & dominant color heuristic."
+            : "No AI Vision API key configured — tagged using local color & filename analysis. Please review before saving.",
         attributes: heuristic,
       });
     }
 
-    const model = process.env.OPENAI_VISION_MODEL || process.env.OPENAI_MODEL || "gpt-4o-mini";
-    const res = await fetch("https://api.openai.com/v1/chat/completions", {
-      method: "POST",
-      headers: {
-        Authorization: `Bearer ${process.env.OPENAI_API_KEY}`,
-        "Content-Type": "application/json",
-      },
-      body: JSON.stringify({
-        model,
-        response_format: { type: "json_object" },
-        max_tokens: 280,
-        messages: [
-          {
-            role: "user",
-            content: [
-              {
-                type: "text",
-                text: `Identify this garment (Western or Indian). Return JSON with keys: name, category (Top|Bottom|Shoes|Outerwear|Accessory|Dress|Ethnic|Activewear), subcategory, culture (Western|Indian|Fusion), color, pattern, material, seasons (array), occasions (array).`,
-              },
-              {
-                type: "image_url",
-                image_url: { url: imageDataUrl },
-              },
-            ],
-          },
-        ],
-      }),
-      signal: AbortSignal.timeout(25_000),
+    const aiResult = await generateAiTextOrJson({
+      systemPrompt:
+        "You are a garment cataloging assistant specializing in Western and Indian fashion. Respond ONLY with valid JSON.",
+      userPrompt:
+        "Identify this garment. Return JSON with keys: name, category (Top|Bottom|Shoes|Outerwear|Accessory|Dress|Ethnic|Activewear), subcategory, culture (Western|Indian|Fusion), color, pattern, material, seasons (array), occasions (array).",
+      imageDataUrl,
+      jsonMode: true,
+      temperature: 0.2,
+      maxTokens: 320,
     });
 
-    if (!res.ok) {
+    if (!aiResult) {
       return NextResponse.json({
         mode: "local",
+        provider: "local",
         notice: "Vision API failed — fell back to local color & filename analysis.",
         attributes: heuristic,
       });
     }
 
-    const json = await res.json();
-    const content = json.choices?.[0]?.message?.content;
-    if (!content) {
-      return NextResponse.json({ mode: "local", attributes: heuristic });
-    }
+    const cleaned = aiResult.text.replace(/^```json\s*/i, "").replace(/```\s*$/, "").trim();
     return NextResponse.json({
       mode: "openai",
-      attributes: { ...heuristic, ...JSON.parse(content) },
+      provider: aiResult.provider,
+      model: aiResult.model,
+      attributes: { ...heuristic, ...JSON.parse(cleaned) },
     });
   } catch {
     return NextResponse.json({ error: "Garment tagging unavailable." }, { status: 500 });
