@@ -10,7 +10,7 @@ import { Badge } from "@/components/ui/badge";
 import { formatShortDate } from "@/lib/utils";
 
 export default function NotificationsPage() {
-  const { state, markNotificationRead, markAllNotificationsRead } = useStudio();
+  const { ready, state, markNotificationRead, markAllNotificationsRead } = useStudio();
   const unread = state.notifications.filter((n) => !n.is_read).length;
 
   return (
@@ -48,7 +48,9 @@ export default function NotificationsPage() {
                   </Badge>
                 </div>
                 <p className="mt-1 text-xs text-[#666C61]">{n.body}</p>
-                <p className="mt-1 text-[10px] text-[#8D9288]">{formatShortDate(n.created_at)}</p>
+                <p className="mt-1 text-[10px] text-[#8D9288]" suppressHydrationWarning>
+                  {ready ? formatShortDate(n.created_at) : ""}
+                </p>
               </div>
               <div className="flex items-center gap-2 shrink-0">
                 {!n.is_read && (

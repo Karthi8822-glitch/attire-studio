@@ -41,6 +41,7 @@ export default function StylistPage() {
 
   const [input, setInput] = useState("");
   const [busy, setBusy] = useState(false);
+  const [fallbackNotice, setFallbackNotice] = useState("");
 
   async function ask(questionText?: string) {
     const q = (questionText ?? input).trim();
@@ -106,6 +107,7 @@ export default function StylistPage() {
         throw new Error(errData.error || "Stylist request failed.");
       }
       const data = await res.json();
+      setFallbackNotice(data.mode === "local" && data.notice ? String(data.notice) : "");
       const assistantMsg: StylistMessage = {
         id: uid(),
         role: "assistant",
@@ -187,6 +189,11 @@ export default function StylistPage() {
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
         {/* Conversation Column */}
         <div className="editorial-card flex flex-col p-5 lg:col-span-8">
+          {fallbackNotice && (
+            <div className="mb-3 rounded-xl border border-[#E4CEBA] bg-[#EDDBCB]/55 px-3.5 py-2 text-xs text-[#5A4735]">
+              {fallbackNotice}
+            </div>
+          )}
           <div className="flex-1 space-y-5 overflow-y-auto pr-1" style={{ maxHeight: "62vh", minHeight: "360px" }}>
             {state.stylist_messages.length === 0 ? (
               <div className="flex flex-col items-center justify-center py-12 text-center">

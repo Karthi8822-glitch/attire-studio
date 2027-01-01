@@ -208,7 +208,7 @@ STRICT RULES:
       history,
       jsonMode: true,
       temperature: 0.55,
-      maxTokens: 900,
+      maxTokens: 1200,
     });
 
     if (!aiResult) {

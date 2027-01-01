@@ -110,8 +110,8 @@ const FEATURES = [
 
 const FAQS = [
   {
-    q: "Do I need to pay or connect an OpenAI key to start?",
-    a: "No. Attire Studio runs immediately in Local Mode with deterministic wardrobe styling, color harmony scoring, live Open-Meteo weather, analytics, and travel capsules. When a server configures OpenAI API credentials, live conversational AI styling activates automatically.",
+    q: "Do I need to pay or connect an AI API key to start?",
+    a: "No. Attire Studio runs immediately in Local Mode with deterministic wardrobe styling, color harmony scoring, live Open-Meteo weather, analytics, and travel capsules. When a server configures Google Gemini (or OpenAI) API credentials, live conversational AI styling activates automatically.",
   },
   {
     q: "Does Attire Studio support both Indian and Western wardrobes?",
@@ -166,6 +166,8 @@ export default function LandingPage() {
         </div>
       </header>
 
+      {/* Main Content */}
+      <main>
       {/* Hero */}
       <section className="mx-auto grid max-w-7xl grid-cols-1 items-center gap-10 px-5 pb-16 pt-12 sm:px-8 lg:grid-cols-12 lg:gap-14 lg:pb-24 lg:pt-16">
         <motion.div
@@ -403,6 +405,8 @@ export default function LandingPage() {
           </div>
         </div>
       </section>
+
+      </main>
 
       {/* Footer */}
       <footer className="border-t border-[#DDD9CE] bg-[#FFFDF9] py-10">

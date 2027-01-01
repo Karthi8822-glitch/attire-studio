@@ -108,10 +108,10 @@ export function AppShell({
         </p>
       </div>
 
-      <nav className="flex-1 space-y-5 overflow-y-auto px-3 pb-6" aria-label="Studio navigation">
+      <nav className="flex-1 space-y-3.5 overflow-y-auto px-3 pb-4" aria-label="Studio navigation">
         {NAV_GROUPS.map((group) => (
           <div key={group.label}>
-            <div className="mb-1.5 px-3 text-[10px] font-semibold tracking-[0.16em] text-[#83887D] uppercase">
+            <div className="mb-1 px-3 text-[10px] font-semibold tracking-[0.16em] text-[#83887D] uppercase">
               {group.label}
             </div>
             <div className="space-y-0.5">
@@ -124,7 +124,7 @@ export function AppShell({
                     href={item.href}
                     onClick={() => setDrawerOpen(false)}
                     className={cn(
-                      "flex items-center justify-between rounded-lg px-3 py-2 text-[13px] transition-colors",
+                      "flex items-center justify-between rounded-lg px-3 py-1.5 text-[13px] transition-colors",
                       active
                         ? "bg-[#E7ECE0] font-medium text-[#374B3B]"
                         : "text-[#51574D] hover:bg-[#F0ECE2] hover:text-[#252A24]"
@@ -286,7 +286,9 @@ export function AppShell({
             <div className="flex flex-col justify-between gap-2 sm:flex-row sm:items-center">
               <span>Attire Studio © 2027 · Thoughtful dressing, built privately.</span>
               <span>
-                {capabilities.openaiConfigured
+                {capabilities.aiProvider === "gemini"
+                  ? "Live Gemini AI stylist enabled server-side."
+                  : capabilities.openaiConfigured
                   ? "Live OpenAI stylist enabled server-side."
                   : "Running deterministic local rules where AI keys are unconfigured."}
               </span>

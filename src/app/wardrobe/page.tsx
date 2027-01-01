@@ -533,11 +533,11 @@ export default function WardrobePage() {
         onOpenChange={setModalOpen}
         title={draft.id ? "Edit garment" : "Add garment"}
         description="Images are compressed automatically and stored privately."
-        className="w-[min(95vw,660px)]"
+        className="max-w-[740px]"
       >
         <form onSubmit={handleSave} className="space-y-4">
-          <div className="flex flex-col gap-4 sm:flex-row">
-            <div className="w-full sm:w-44 shrink-0">
+          <div className="flex flex-col gap-5 sm:flex-row">
+            <div className="w-full sm:w-52 shrink-0">
               <GarmentVisual
                 garment={{
                   name: draft.name || "Preview",
@@ -558,28 +558,28 @@ export default function WardrobePage() {
                   onChange={(e) => handleFileSelect(e.target.files?.[0])}
                 />
               </label>
-              <div className="mt-1.5 flex gap-1.5">
+              <div className="mt-1.5 grid grid-cols-2 gap-1.5">
                 <Button
                   type="button"
                   variant="outline"
                   size="sm"
-                  className="flex-1 text-[11px]"
+                  className="min-w-0 px-2 text-[11px]"
                   disabled={!draft.image_url || bgBusy}
                   onClick={handleRemoveBackground}
                 >
-                  <Eraser className="h-3 w-3" />
-                  {bgBusy ? "…" : "Clean BG"}
+                  <Eraser className="h-3 w-3 shrink-0" />
+                  <span className="truncate">{bgBusy ? "…" : "Clean BG"}</span>
                 </Button>
                 <Button
                   type="button"
                   variant="outline"
                   size="sm"
-                  className="flex-1 text-[11px]"
+                  className="min-w-0 px-2 text-[11px]"
                   disabled={tagging}
                   onClick={() => runAutoTag(draft.image_url, draft.name, draft.color)}
                 >
-                  <Sparkles className="h-3 w-3" />
-                  {tagging ? "…" : "Auto-tag"}
+                  <Sparkles className="h-3 w-3 shrink-0" />
+                  <span className="truncate">{tagging ? "…" : "Auto-tag"}</span>
                 </Button>
               </div>
             </div>

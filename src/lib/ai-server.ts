@@ -74,27 +74,38 @@ export async function generateAiTextOrJson(options: {
       },
     };
 
-    const res = await fetch(
-      `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`,
-      {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-          "x-goog-api-key": apiKey,
-        },
-        body: JSON.stringify(body),
-        signal: AbortSignal.timeout(25_000),
-      }
-    );
+    let res: Response | null = null;
+    for (let attempt = 0; attempt < 2; attempt++) {
+      res = await fetch(
+        `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`,
+        {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            "x-goog-api-key": apiKey,
+          },
+          body: JSON.stringify(body),
+          signal: AbortSignal.timeout(25_000),
+        }
+      );
+      if (res.ok || (res.status !== 429 && res.status !== 503)) break;
+      await new Promise((r) => setTimeout(r, 700));
+    }
 
-    if (!res.ok) return null;
+    if (!res || !res.ok) {
+      console.error("[ai-server] Gemini request failed with status:", res?.status);
+      return null;
+    }
     const json = await res.json();
     const text = (json.candidates?.[0]?.content?.parts || [])
       .map((p: { text?: string }) => p.text || "")
       .join("")
       .trim();
 
-    if (!text) return null;
+    if (!text) {
+      console.error("[ai-server] Gemini returned empty text candidate");
+      return null;
+    }
     return {
       provider: "gemini",
       model,
