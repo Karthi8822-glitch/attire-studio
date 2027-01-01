@@ -258,7 +258,11 @@ export function AppShell({
               {mode === "supabase" ? "Cloud DB" : "Local Mode"}
             </Badge>
             <Badge variant={capabilities.openaiConfigured ? "forest" : "sand"}>
-              {capabilities.openaiConfigured ? "OpenAI Connected" : "Local Stylist Engine"}
+              {capabilities.aiProvider === "gemini"
+                ? "Gemini AI Connected"
+                : capabilities.openaiConfigured
+                ? "OpenAI Connected"
+                : "Local Stylist Engine"}
             </Badge>
           </div>
         </div>

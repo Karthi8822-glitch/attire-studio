@@ -197,14 +197,14 @@ export default function WardrobePage() {
           material: a.material || d.material,
           occasions: Array.isArray(a.occasions) && a.occasions.length ? a.occasions : d.occasions,
           seasons: Array.isArray(a.seasons) && a.seasons.length ? a.seasons : d.seasons,
-          ai_tagged: data.mode === "openai",
+          ai_tagged: data.mode === "gemini" || data.mode === "openai",
         }));
       }
       toast(
-        data.mode === "openai"
-          ? "AI recognized garment attributes. Review before saving."
+        data.mode === "gemini" || data.mode === "openai"
+          ? `${data.mode === "gemini" ? "Gemini AI" : "AI"} recognized garment attributes. Review before saving.`
           : data.notice || "Tagged locally using color & filename heuristics.",
-        data.mode === "openai" ? "success" : "info"
+        data.mode === "gemini" || data.mode === "openai" ? "success" : "info"
       );
     } catch {
       toast("Auto-tagging unavailable. Fill details manually.", "error");

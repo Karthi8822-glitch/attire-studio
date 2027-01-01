@@ -39,3 +39,10 @@ test("service worker never caches private API responses", () => {
   assert.ok(sw.includes("/api/"));
   assert.ok(sw.includes("/auth/"));
 });
+
+test("security hardening migration locks search_path and revokes trigger RPC execution", () => {
+  const sql = readFileSync("supabase/migrations/0003_security_hardening.sql", "utf8");
+  assert.ok(sql.includes("set search_path = public, pg_temp"));
+  assert.ok(sql.includes("revoke execute on function public.handle_new_user() from public, anon, authenticated;"));
+  assert.ok(sql.includes("revoke execute on function public.set_updated_at() from public, anon, authenticated;"));
+});

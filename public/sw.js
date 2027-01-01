@@ -2,11 +2,14 @@
 // Caches ONLY public app shell assets. NEVER caches private authenticated API responses,
 // Supabase signed storage URLs, or personal wardrobe imagery.
 
-const CACHE_NAME = 'attire-studio-shell-v2';
+const CACHE_NAME = 'attire-studio-shell-v3';
 const PUBLIC_SHELL = [
   '/',
   '/manifest.json',
   '/icon.svg',
+  '/icon-192.png',
+  '/icon-512.png',
+  '/apple-touch-icon.png',
   '/images/hero-editorial.jpg',
   '/images/flatlay-western.jpg',
   '/images/flatlay-indian.jpg',

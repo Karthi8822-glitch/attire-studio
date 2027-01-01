@@ -183,9 +183,13 @@ export default function ProfilePage() {
                 </Badge>
               </li>
               <li className="flex items-center justify-between">
-                <span>AI Stylist (OpenAI API)</span>
+                <span>AI Stylist ({capabilities.aiProvider === "gemini" ? "Gemini AI" : "OpenAI API"})</span>
                 <Badge variant={capabilities.openaiConfigured ? "sage" : "outline"}>
-                  {capabilities.openaiConfigured ? "Connected" : "Local Rule Engine"}
+                  {capabilities.aiProvider === "gemini"
+                    ? `Gemini (${capabilities.aiModel || "connected"})`
+                    : capabilities.openaiConfigured
+                    ? "Connected"
+                    : "Local Rule Engine"}
                 </Badge>
               </li>
               <li className="flex items-center justify-between">

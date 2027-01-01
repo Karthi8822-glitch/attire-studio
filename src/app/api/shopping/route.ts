@@ -62,7 +62,7 @@ export async function POST(request: NextRequest) {
     }
 
     return NextResponse.json({
-      mode: "openai",
+      mode: aiResult.provider,
       provider: aiResult.provider,
       model: aiResult.model,
       notice: "Live retailer stock and pricing APIs are not connected — verify current prices directly with retailers.",

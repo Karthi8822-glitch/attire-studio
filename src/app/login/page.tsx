@@ -15,6 +15,34 @@ export default function LoginPage() {
   const [password, setPassword] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+  const [resetMessage, setResetMessage] = useState("");
+
+  async function handlePasswordReset() {
+    setError("");
+    setResetMessage("");
+    if (!email.trim()) {
+      setError("Enter your email address above first to receive a password reset link.");
+      return;
+    }
+    const supabase = getSupabaseBrowserClient();
+    if (!supabase) {
+      setError("Supabase auth is not configured in this environment.");
+      return;
+    }
+    setBusy(true);
+    try {
+      const { error: err } = await supabase.auth.resetPasswordForEmail(email.trim(), {
+        redirectTo: `${window.location.origin}/auth/callback?next=/profile`,
+      });
+      if (err) throw err;
+      setResetMessage("Password reset link sent. Check your email inbox.");
+      toast("Password reset email requested.", "success");
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Could not send reset email.");
+    } finally {
+      setBusy(false);
+    }
+  }
 
   async function handleLogin(e: React.FormEvent) {
     e.preventDefault();
@@ -82,9 +110,19 @@ export default function LoginPage() {
             </div>
 
             <div>
-              <label htmlFor="password" className="mb-1.5 block text-xs font-medium text-[#444A40]">
-                Password
-              </label>
+              <div className="mb-1.5 flex items-center justify-between">
+                <label htmlFor="password" className="block text-xs font-medium text-[#444A40]">
+                  Password
+                </label>
+                <button
+                  type="button"
+                  onClick={handlePasswordReset}
+                  disabled={busy}
+                  className="text-xs font-medium text-[#374B3B] hover:underline cursor-pointer disabled:opacity-50"
+                >
+                  Forgot password?
+                </button>
+              </div>
               <input
                 id="password"
                 type="password"
@@ -96,6 +134,12 @@ export default function LoginPage() {
                 className="editorial-input"
               />
             </div>
+
+            {resetMessage && (
+              <div className="rounded-lg border border-[#B7C9A2] bg-[#DFEBC3]/55 px-3.5 py-2.5 text-xs text-[#252A24]">
+                {resetMessage}
+              </div>
+            )}
 
             {error && (
               <div className="rounded-lg border border-[#E4C2BE] bg-[#FBF2F1] px-3.5 py-2.5 text-xs text-[#9B3F36]">

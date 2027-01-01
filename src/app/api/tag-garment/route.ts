@@ -121,7 +121,7 @@ export async function POST(request: NextRequest) {
 
     const cleaned = aiResult.text.replace(/^```json\s*/i, "").replace(/```\s*$/, "").trim();
     return NextResponse.json({
-      mode: "openai",
+      mode: aiResult.provider,
       provider: aiResult.provider,
       model: aiResult.model,
       attributes: { ...heuristic, ...JSON.parse(cleaned) },

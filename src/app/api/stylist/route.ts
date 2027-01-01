@@ -258,7 +258,7 @@ STRICT RULES:
         await supabase.from("ai_usage_logs").insert({
           user_id: userId,
           endpoint: "/api/stylist",
-          mode: "openai",
+          mode: aiResult.provider,
           model: `${aiResult.provider}:${aiResult.model}`,
           estimated_tokens: aiResult.estimatedTokens,
         });
@@ -268,7 +268,7 @@ STRICT RULES:
     }
 
     return NextResponse.json({
-      mode: "openai",
+      mode: aiResult.provider,
       provider: aiResult.provider,
       model: aiResult.model,
       text: String(parsedOut.text || "Here are curated looks from your available wardrobe."),

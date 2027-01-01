@@ -148,7 +148,7 @@ export interface StylistMessage {
   id: string;
   role: "user" | "assistant";
   content: string;
-  mode: "openai" | "local";
+  mode: "gemini" | "openai" | "local";
   recommended_outfits: RecommendedOutfitDraft[];
   optional_purchases: SuggestedPurchase[];
   created_at: string;
@@ -313,6 +313,9 @@ export interface StudioWorkspaceState {
 export interface SystemCapabilities {
   supabaseConfigured: boolean;
   openaiConfigured: boolean;
+  geminiConfigured?: boolean;
+  aiProvider?: "gemini" | "openai" | "none";
+  aiModel?: string | null;
   tryonConfigured: boolean;
   googleCalendarConfigured: boolean;
   aiDailyLimit: number;

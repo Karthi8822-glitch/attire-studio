@@ -354,7 +354,7 @@ export function StudioProvider({ children }: { children: React.ReactNode }) {
         id: String(m.id),
         role: m.role as "user" | "assistant",
         content: String(m.content),
-        mode: (m.mode as "openai" | "local") || "local",
+        mode: (m.mode as "gemini" | "openai" | "local") || "local",
         recommended_outfits: Array.isArray(m.recommended_outfits) ? (m.recommended_outfits as StylistMessage["recommended_outfits"]) : [],
         optional_purchases: Array.isArray(m.optional_purchases) ? (m.optional_purchases as StylistMessage["optional_purchases"]) : [],
         created_at: String(m.created_at),

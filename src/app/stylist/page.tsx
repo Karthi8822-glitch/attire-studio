@@ -110,7 +110,7 @@ export default function StylistPage() {
         id: uid(),
         role: "assistant",
         content: String(data.text || "Here are your wardrobe-validated pairings."),
-        mode: data.mode === "openai" ? "openai" : "local",
+        mode: data.mode === "gemini" ? "gemini" : data.mode === "openai" ? "openai" : "local",
         recommended_outfits: Array.isArray(data.recommended_outfits) ? data.recommended_outfits : [],
         optional_purchases: Array.isArray(data.optional_purchases) ? data.optional_purchases : [],
         created_at: new Date().toISOString(),
@@ -169,7 +169,11 @@ export default function StylistPage() {
       actions={
         <>
           <Badge variant={capabilities.openaiConfigured ? "forest" : "sand"}>
-            {capabilities.openaiConfigured ? "OpenAI API live" : "Local wardrobe engine"}
+            {capabilities.aiProvider === "gemini"
+              ? "Gemini AI live"
+              : capabilities.openaiConfigured
+              ? "OpenAI API live"
+              : "Local wardrobe engine"}
           </Badge>
           {state.stylist_messages.length > 0 && (
             <Button variant="outline" size="sm" onClick={clearStylistHistory}>
@@ -194,8 +198,8 @@ export default function StylistPage() {
                 </h2>
                 <p className="mt-2 max-w-md text-xs leading-relaxed text-[#666C61]">
                   {capabilities.openaiConfigured
-                    ? "Connected to OpenAI server-side. Every garment ID returned is verified against your closet."
-                    : "No OpenAI key is configured yet — responses run honestly via our deterministic local styling engine using your real garments and live weather."}
+                    ? `Connected to ${capabilities.aiProvider === "gemini" ? "Google Gemini" : "OpenAI"} server-side. Every garment ID returned is verified against your closet.`
+                    : "No AI key is configured yet — responses run honestly via our deterministic local styling engine using your real garments and live weather."}
                 </p>
                 <div className="mt-6 flex flex-wrap justify-center gap-2">
                   {QUICK_PROMPTS.map((prompt) => (
@@ -226,8 +230,8 @@ export default function StylistPage() {
                     {msg.role === "assistant" && (
                       <div className="mb-1.5 flex items-center gap-2">
                         <span className="text-[11px] font-semibold text-[#374B3B]">Attire Stylist</span>
-                        <Badge variant={msg.mode === "openai" ? "sage" : "outline"} className="text-[10px]">
-                          {msg.mode === "openai" ? "AI Connected" : "Local Rule Engine"}
+                        <Badge variant={msg.mode === "gemini" || msg.mode === "openai" ? "sage" : "outline"} className="text-[10px]">
+                          {msg.mode === "gemini" ? "Gemini AI" : msg.mode === "openai" ? "OpenAI" : "Local Rule Engine"}
                         </Badge>
                       </div>
                     )}

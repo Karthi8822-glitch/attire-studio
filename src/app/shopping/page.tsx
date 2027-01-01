@@ -15,7 +15,7 @@ export default function ShoppingAssistantPage() {
   const [budget, setBudget] = useState(state.profile.budget_monthly || 5000);
   const [goal, setGoal] = useState("Fill versatile gaps for work & festive occasions");
   const [advice, setAdvice] = useState("");
-  const [adviceMode, setAdviceMode] = useState<"local" | "openai" | null>(null);
+  const [adviceMode, setAdviceMode] = useState<"local" | "gemini" | "openai" | null>(null);
   const [busy, setBusy] = useState(false);
 
   const gaps = useMemo(
@@ -44,7 +44,7 @@ export default function ShoppingAssistantPage() {
       });
       const data = await res.json();
       setAdvice(data.advice || "");
-      setAdviceMode(data.mode === "openai" ? "openai" : "local");
+      setAdviceMode(data.mode === "gemini" ? "gemini" : data.mode === "openai" ? "openai" : "local");
     } catch {
       toast("Shopping advisor unavailable.", "error");
     } finally {
@@ -108,8 +108,8 @@ export default function ShoppingAssistantPage() {
 
           {advice && (
             <div className="rounded-xl border border-[#DDD9CE] bg-[#F8F5EF] p-4 text-xs leading-relaxed text-[#252A24]">
-              <Badge variant={adviceMode === "openai" ? "sage" : "outline"} className="mb-2 text-[10px]">
-                {adviceMode === "openai" ? "AI Advisor" : "Local Gap Analysis"}
+              <Badge variant={adviceMode === "gemini" || adviceMode === "openai" ? "sage" : "outline"} className="mb-2 text-[10px]">
+                {adviceMode === "gemini" ? "Gemini AI Advisor" : adviceMode === "openai" ? "AI Advisor" : "Local Gap Analysis"}
               </Badge>
               <p>{advice}</p>
             </div>
