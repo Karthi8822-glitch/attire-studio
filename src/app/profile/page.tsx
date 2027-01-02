@@ -1,15 +1,27 @@
 "use client";
 
-import React, { useEffect, useState } from "react";
-import { Save, MapPin, CheckCircle2 } from "lucide-react";
+import React, { useEffect, useMemo, useState } from "react";
+import { Save, MapPin, CheckCircle2, Ruler, Trash2, Sparkles, ShieldAlert } from "lucide-react";
 import { AppShell } from "@/components/app-shell";
 import { useStudio } from "@/components/providers/studio-provider";
 import { InstallAppCard } from "@/components/install-app-prompt";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
-import { CURRENCIES, STYLE_ARCHETYPES } from "@/lib/constants";
+import { COLOR_NAMES, CURRENCIES, STYLE_ARCHETYPES } from "@/lib/constants";
+import {
+  DEFAULT_BODY_PROFILE,
+  buildStyleGuidance,
+  clearBodyMeasurements,
+  convertBodyProfileUnits,
+  type BodyStyleProfile,
+  type MeasurementUnit,
+} from "@/lib/body-profile";
 import type { CulturePreference, CurrencyCode } from "@/lib/types";
 import { searchCities, type CityCandidate } from "@/lib/weather";
+
+const BODY_STORAGE_KEY = "wareroom-body-profile-v1";
+const CUT_OPTIONS = ["V-neck", "Mandarin collar", "Crew neck", "Camp collar", "A-line", "Straight cut", "Pleated", "Wrap"];
+const COMFORT_OPTIONS = ["Breathable fabrics", "High-rise waistbands", "Stretch ease", "Unstructured shoulders", "No tight collars"];
 
 export default function ProfilePage() {
   const { state, mode, capabilities, updateProfile, refreshWeather, toast } = useStudio();
@@ -21,8 +33,10 @@ export default function ProfilePage() {
   const [budget, setBudget] = useState(String(state.profile.budget_monthly));
   const [fit, setFit] = useState(state.profile.body_fit_preference);
   const [reduceMotion, setReduceMotion] = useState(state.profile.reduce_motion);
-
   const [cityResults, setCityResults] = useState<CityCandidate[]>([]);
+
+  // Private Body & Style Profile (optional)
+  const [body, setBody] = useState<BodyStyleProfile>(DEFAULT_BODY_PROFILE);
 
   useEffect(() => {
     setName(state.profile.full_name);
@@ -34,6 +48,17 @@ export default function ProfilePage() {
     setFit(state.profile.body_fit_preference);
     setReduceMotion(state.profile.reduce_motion);
   }, [state.profile]);
+
+  useEffect(() => {
+    try {
+      const saved = localStorage.getItem(BODY_STORAGE_KEY);
+      if (saved) setBody((prev) => ({ ...prev, ...JSON.parse(saved) }));
+    } catch {
+      // ignore
+    }
+  }, []);
+
+  const guidance = useMemo(() => buildStyleGuidance({ ...body, preferred_fit: fit }), [body, fit]);
 
   async function save(e: React.FormEvent) {
     e.preventDefault();
@@ -50,6 +75,46 @@ export default function ProfilePage() {
     toast("Preferences saved.", "success");
   }
 
+  function saveBodyProfile() {
+    const next: BodyStyleProfile = {
+      ...body,
+      preferred_fit: fit,
+      updated_at: new Date().toISOString(),
+    };
+    setBody(next);
+    try {
+      localStorage.setItem(BODY_STORAGE_KEY, JSON.stringify(next));
+      toast("Private body & style profile saved locally.", "success");
+    } catch {
+      toast("Could not save profile.", "error");
+    }
+  }
+
+  function handleUnitSwitch(unit: MeasurementUnit) {
+    setBody((prev) => convertBodyProfileUnits(prev, unit));
+  }
+
+  function handleDeleteMeasurements() {
+    const cleared = clearBodyMeasurements(body);
+    setBody(cleared);
+    try {
+      localStorage.setItem(BODY_STORAGE_KEY, JSON.stringify(cleared));
+      toast("Measurement data deleted.", "info");
+    } catch {
+      // ignore
+    }
+  }
+
+  function toggleArrayField(field: "favourite_colors" | "preferred_cuts" | "comfort_preferences", val: string) {
+    setBody((prev) => {
+      const exists = prev[field].includes(val);
+      return {
+        ...prev,
+        [field]: exists ? prev[field].filter((x) => x !== val) : [...prev[field], val],
+      };
+    });
+  }
+
   async function lookupCity() {
     try {
       const list = await searchCities(city);
@@ -60,10 +125,34 @@ export default function ProfilePage() {
     }
   }
 
+  const numField = (key: "height" | "shoulder" | "chest" | "waist" | "hip" | "inseam", label: string) => (
+    <div>
+      <label className="mb-1 block text-xs font-medium">
+        {label} ({body.unit})
+      </label>
+      <input
+        type="number"
+        step="0.1"
+        min={0}
+        max={body.unit === "cm" ? 280 : 110}
+        value={body[key] ?? ""}
+        onChange={(e) => {
+          const raw = e.target.value.trim();
+          setBody((prev) => ({
+            ...prev,
+            [key]: raw === "" ? null : Math.max(0, Number(raw)),
+          }));
+        }}
+        placeholder="Optional"
+        className="editorial-input"
+      />
+    </div>
+  );
+
   return (
     <AppShell
       title="Profile & settings"
-      subtitle="Personalize styling defaults, location weather, connected integrations, and PWA installation."
+      subtitle="Personalize styling defaults, private optional body measurements, location weather, connected integrations, and PWA installation."
     >
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
         <form onSubmit={save} className="editorial-card space-y-4 p-6 lg:col-span-7">
@@ -88,7 +177,7 @@ export default function ProfilePage() {
               </select>
             </div>
             <div>
-              <label className="mb-1 block text-xs font-medium">Fit preference</label>
+              <label className="mb-1 block text-xs font-medium">Preferred fit</label>
               <select value={fit} onChange={(e) => setFit(e.target.value)} className="editorial-input">
                 {["Tailored", "Relaxed", "Oversized", "Fitted", "Draped"].map((f) => <option key={f}>{f}</option>)}
               </select>
@@ -158,12 +247,11 @@ export default function ProfilePage() {
         </form>
 
         <div className="space-y-5 lg:col-span-5">
-          {/* Integration Status */}
           <div className="editorial-card p-6">
             <h2 className="font-serif text-2xl font-medium">Connected integrations</h2>
             <ul className="mt-3 space-y-2.5 text-xs">
               <li className="flex items-center justify-between">
-                <span>Storage & Auth (Supabase)</span>
+                <span>Storage &amp; Auth (Supabase)</span>
                 <Badge variant={mode === "supabase" ? "sage" : capabilities.supabaseConfigured ? "sand" : "outline"}>
                   {mode === "supabase" ? "Connected" : capabilities.supabaseConfigured ? "Ready to sign in" : "Local Mode"}
                 </Badge>
@@ -185,7 +273,13 @@ export default function ProfilePage() {
               <li className="flex items-center justify-between">
                 <span>Virtual Try-On Model</span>
                 <Badge variant={capabilities.tryonConfigured ? "sage" : "outline"}>
-                  {capabilities.tryonConfigured ? "Configured" : "Local Simulation"}
+                  {capabilities.tryonConfigured ? "Configured" : "2D Local Preview"}
+                </Badge>
+              </li>
+              <li className="flex items-center justify-between">
+                <span>Daily Push Notifications</span>
+                <Badge variant={capabilities.pushConfigured ? "sage" : "outline"}>
+                  {capabilities.pushConfigured ? "VAPID Configured" : "In-App Only"}
                 </Badge>
               </li>
               <li className="flex items-center justify-between">
@@ -197,10 +291,172 @@ export default function ProfilePage() {
             </ul>
           </div>
 
-          {/* PWA Install */}
           <InstallAppCard />
         </div>
       </div>
+
+      {/* Private Personal Body & Style Profile */}
+      <section className="mt-8 grid grid-cols-1 gap-6 lg:grid-cols-12">
+        <div className="editorial-card space-y-5 p-6 lg:col-span-7">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div>
+              <h2 className="flex items-center gap-2 font-serif text-2xl font-medium">
+                <Ruler className="h-4 w-4 text-[#374B3B]" /> Private body &amp; style profile
+              </h2>
+              <p className="mt-0.5 text-xs text-[#666C61]">
+                Completely optional &amp; private. Never inferred from photos or shared publicly.
+              </p>
+            </div>
+            <div className="flex rounded-full border border-[#DDD9CE] bg-[#F8F5EF] p-0.5 text-xs">
+              {(["cm", "in"] as MeasurementUnit[]).map((u) => (
+                <button
+                  key={u}
+                  type="button"
+                  onClick={() => handleUnitSwitch(u)}
+                  className={`rounded-full px-3 py-1 font-medium cursor-pointer ${
+                    body.unit === u ? "bg-[#374B3B] text-[#FFFDF9]" : "text-[#51574D]"
+                  }`}
+                >
+                  {u}
+                </button>
+              ))}
+            </div>
+          </div>
+
+          <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
+            {numField("height", "Height")}
+            {numField("shoulder", "Shoulder")}
+            {numField("chest", "Chest / Bust")}
+            {numField("waist", "Waist")}
+            {numField("hip", "Hip")}
+            {numField("inseam", "Inseam")}
+          </div>
+
+          <div>
+            <label className="mb-1 block text-xs font-medium">Preferred clothing size (optional)</label>
+            <input
+              value={body.preferred_size}
+              onChange={(e) => setBody((p) => ({ ...p, preferred_size: e.target.value }))}
+              placeholder="e.g. M, 32, UK 10"
+              className="editorial-input max-w-xs"
+            />
+          </div>
+
+          <div>
+            <label className="mb-1.5 block text-xs font-medium">Favourite colours</label>
+            <div className="flex flex-wrap gap-1.5">
+              {COLOR_NAMES.slice(0, 14).map((c) => {
+                const active = body.favourite_colors.includes(c);
+                return (
+                  <button
+                    key={c}
+                    type="button"
+                    onClick={() => toggleArrayField("favourite_colors", c)}
+                    className={`rounded-full border px-2.5 py-1 text-[11px] font-medium cursor-pointer ${
+                      active ? "border-[#374B3B] bg-[#374B3B] text-[#FFFDF9]" : "border-[#DDD9CE] text-[#51574D]"
+                    }`}
+                  >
+                    {c}
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+
+          <div>
+            <label className="mb-1.5 block text-xs font-medium">Preferred cuts &amp; necklines</label>
+            <div className="flex flex-wrap gap-1.5">
+              {CUT_OPTIONS.map((c) => {
+                const active = body.preferred_cuts.includes(c);
+                return (
+                  <button
+                    key={c}
+                    type="button"
+                    onClick={() => toggleArrayField("preferred_cuts", c)}
+                    className={`rounded-full border px-2.5 py-1 text-[11px] font-medium cursor-pointer ${
+                      active ? "border-[#374B3B] bg-[#DFEBC3] text-[#252A24]" : "border-[#DDD9CE] text-[#51574D]"
+                    }`}
+                  >
+                    {c}
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+
+          <div>
+            <label className="mb-1.5 block text-xs font-medium">Comfort preferences</label>
+            <div className="flex flex-wrap gap-1.5">
+              {COMFORT_OPTIONS.map((c) => {
+                const active = body.comfort_preferences.includes(c);
+                return (
+                  <button
+                    key={c}
+                    type="button"
+                    onClick={() => toggleArrayField("comfort_preferences", c)}
+                    className={`rounded-full border px-2.5 py-1 text-[11px] font-medium cursor-pointer ${
+                      active ? "border-[#374B3B] bg-[#E7ECE0] text-[#374B3B]" : "border-[#DDD9CE] text-[#51574D]"
+                    }`}
+                  >
+                    {c}
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-2 border-t border-[#EAE6DC] pt-4">
+            <Button type="button" onClick={saveBodyProfile}>
+              <Save className="h-4 w-4" /> Save body &amp; style profile
+            </Button>
+            <Button type="button" variant="danger" onClick={handleDeleteMeasurements}>
+              <Trash2 className="h-4 w-4" /> Delete measurement data
+            </Button>
+          </div>
+        </div>
+
+        {/* Positive Body-Neutral Styling Guidance */}
+        <div className="editorial-card space-y-4 bg-[#F8F5EF] p-6 lg:col-span-5">
+          <h3 className="flex items-center gap-2 font-serif text-2xl font-medium">
+            <Sparkles className="h-4 w-4 text-[#374B3B]" /> Tailored styling guidance
+          </h3>
+
+          <div className="space-y-3 text-xs text-[#444A40]">
+            <div>
+              <p className="font-semibold text-[#252A24]">Silhouettes &amp; proportions</p>
+              <ul className="mt-1 space-y-1">
+                {guidance.silhouettes.map((s, i) => <li key={i}>• {s}</li>)}
+                {guidance.proportions.slice(0, 1).map((s, i) => <li key={`p${i}`}>• {s}</li>)}
+              </ul>
+            </div>
+            <div>
+              <p className="font-semibold text-[#252A24]">Shirt cuts &amp; trouser fits</p>
+              <ul className="mt-1 space-y-1">
+                {guidance.shirtCuts.slice(0, 2).map((s, i) => <li key={i}>• {s}</li>)}
+                {guidance.trouserFits.slice(0, 2).map((s, i) => <li key={`t${i}`}>• {s}</li>)}
+              </ul>
+            </div>
+            <div>
+              <p className="font-semibold text-[#252A24]">Indian &amp; Western pairings</p>
+              <ul className="mt-1 space-y-1">
+                <li>• <strong>Indian:</strong> {guidance.indianOutfits[0]}</li>
+                <li>• <strong>Western:</strong> {guidance.westernOutfits[0]}</li>
+              </ul>
+            </div>
+            <div>
+              <p className="font-semibold text-[#252A24]">Colour combinations</p>
+              <ul className="mt-1 space-y-1">
+                {guidance.colorCombinations.map((s, i) => <li key={i}>• {s}</li>)}
+              </ul>
+            </div>
+          </div>
+
+          <div className="flex items-start gap-2 rounded-xl border border-[#E4CEBA] bg-[#EDDBCB]/45 p-3 text-[11px] text-[#5A4735]">
+            <ShieldAlert className="mt-0.5 h-3.5 w-3.5 shrink-0" />
+            <p>{guidance.disclaimer}</p>
+          </div>
+        </div>
+      </section>
     </AppShell>
   );
 }

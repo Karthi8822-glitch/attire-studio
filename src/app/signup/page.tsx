@@ -9,6 +9,7 @@ import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { BrandLogo } from "@/components/brand-logo";
 import { BRAND } from "@/lib/brand";
+import { evaluatePasswordStrength } from "@/lib/password-policy";
 
 export default function SignupPage() {
   const router = useRouter();
@@ -24,6 +25,11 @@ export default function SignupPage() {
     e.preventDefault();
     setError("");
     setDoneMessage("");
+    const pwCheck = evaluatePasswordStrength(password);
+    if (!pwCheck.valid) {
+      setError(`Strengthen your password: ${pwCheck.issues.join(", ")}.`);
+      return;
+    }
     const supabase = getSupabaseBrowserClient();
     if (!supabase) {
       setError("Supabase auth is not configured yet. Start in Local Workspace mode and connect cloud sync later.");
@@ -117,12 +123,39 @@ export default function SignupPage() {
                 id="password"
                 type="password"
                 required
-                minLength={8}
+                minLength={10}
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
-                placeholder="Minimum 8 characters"
+                placeholder="10+ chars, upper, lower, number, symbol"
                 className="editorial-input"
               />
+              {password.length > 0 && (() => {
+                const pw = evaluatePasswordStrength(password);
+                return (
+                  <div className="mt-2 space-y-1">
+                    <div className="flex items-center gap-2">
+                      <div className="grid flex-1 grid-cols-4 gap-1">
+                        {[0, 1, 2, 3].map((i) => (
+                          <div
+                            key={i}
+                            className={`h-1 rounded-full ${
+                              i < pw.score
+                                ? pw.score >= 3
+                                  ? "bg-[#374B3B]"
+                                  : "bg-[#C5A25D]"
+                                : "bg-[#E6E2D8]"
+                            }`}
+                          />
+                        ))}
+                      </div>
+                      <span className="text-[11px] font-medium text-[#51574D]">{pw.label}</span>
+                    </div>
+                    {pw.issues.length > 0 && (
+                      <p className="text-[10px] text-[#7A8075]">Missing: {pw.issues.join(", ")}</p>
+                    )}
+                  </div>
+                );
+              })()}
             </div>
 
             {error && (

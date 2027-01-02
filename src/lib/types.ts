@@ -237,7 +237,7 @@ export interface TryOnRecord {
   garment_ids: string[];
   user_photo_preview: string;
   result_preview: string;
-  mode: "local_composite" | "configured_api";
+  mode: "local_composite" | "local_layered_2d" | "configured_api";
   is_simulated: true;
   label: string;
   created_at: string;
@@ -318,5 +318,8 @@ export interface SystemCapabilities {
   aiModel?: string | null;
   tryonConfigured: boolean;
   googleCalendarConfigured: boolean;
+  pushConfigured?: boolean;
+  cronConfigured?: boolean;
+  vapidPublicKey?: string | null;
   aiDailyLimit: number;
 }

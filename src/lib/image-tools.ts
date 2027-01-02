@@ -5,7 +5,21 @@ import { GARMENT_COLORS } from "./constants";
 const MAX_DIMENSION = 900;
 const MAX_UPLOAD_BYTES = 12 * 1024 * 1024;
 
-export async function compressImageFile(file: File, maxDim = MAX_DIMENSION, quality = 0.82): Promise<string> {
+export type ExportImageFormat = "webp" | "png" | "jpeg";
+export type BackdropMode = "transparent" | "cream" | "original";
+
+function formatToMime(format: ExportImageFormat): string {
+  if (format === "png") return "image/png";
+  if (format === "webp") return "image/webp";
+  return "image/jpeg";
+}
+
+export async function compressImageFile(
+  file: File,
+  maxDim = MAX_DIMENSION,
+  quality = 0.82,
+  format: ExportImageFormat = "webp"
+): Promise<string> {
   if (!["image/jpeg", "image/png", "image/webp"].includes(file.type)) {
     throw new Error("Please select a JPEG, PNG, or WebP image.");
   }
@@ -21,83 +35,206 @@ export async function compressImageFile(file: File, maxDim = MAX_DIMENSION, qual
   if (!ctx) throw new Error("Canvas image processing unavailable.");
   ctx.drawImage(bmp, 0, 0, canvas.width, canvas.height);
   bmp.close();
-  return canvas.toDataURL("image/jpeg", quality);
+  const preferredMime = formatToMime(format);
+  const out = canvas.toDataURL(preferredMime, quality);
+  if (format === "webp" && !out.startsWith("data:image/webp")) {
+    return canvas.toDataURL("image/jpeg", quality);
+  }
+  return out;
+}
+
+export interface BgRemovalOptions {
+  tolerance?: number; // 15..90
+  feather?: number; // 0..24
+  backdrop?: BackdropMode;
+  format?: ExportImageFormat;
+  quality?: number;
+  maxWorkingDim?: number;
+  onProgress?: (pct: number, stage: string) => void;
 }
 
 /**
- * Client-side background removal (flood-fill edge matte from image corners).
- * Works cleanly on solid/light studio backgrounds without sending private photos externally.
+ * Enhanced local client-side garment segmentation & background removal.
+ * Uses multi-border adaptive median color sampling + BFS flood fill + soft alpha feathering.
+ * Zero external uploads, zero AGPL dependency, mobile-memory safe.
+ * Note: For complex cluttered scenes, optional local Python `rembg` (MIT) is recommended.
  */
-export async function removeSimpleBackground(dataUrl: string, tolerance = 42): Promise<string> {
+export async function removeSimpleBackground(
+  dataUrl: string,
+  tolerance = 42,
+  options: BgRemovalOptions = {}
+): Promise<string> {
+  const {
+    feather = 14,
+    backdrop = "transparent",
+    format = backdrop === "transparent" ? "png" : "webp",
+    quality = 0.88,
+    maxWorkingDim = 760,
+    onProgress,
+  } = options;
+
+  if (backdrop === "original") return dataUrl;
+
+  onProgress?.(10, "Loading garment image…");
   const img = await loadImage(dataUrl);
+
+  const scale = Math.min(1, maxWorkingDim / Math.max(img.width, img.height));
+  const w = Math.max(1, Math.round(img.width * scale));
+  const h = Math.max(1, Math.round(img.height * scale));
+
   const canvas = document.createElement("canvas");
-  canvas.width = img.width;
-  canvas.height = img.height;
-  const ctx = canvas.getContext("2d");
+  canvas.width = w;
+  canvas.height = h;
+  const ctx = canvas.getContext("2d", { willReadFrequently: true });
   if (!ctx) throw new Error("Canvas unavailable.");
-  ctx.drawImage(img, 0, 0);
+  ctx.drawImage(img, 0, 0, w, h);
 
-  const imageData = ctx.getImageData(0, 0, canvas.width, canvas.height);
-  const { data, width, height } = imageData;
+  onProgress?.(25, "Sampling background edges…");
+  const imageData = ctx.getImageData(0, 0, w, h);
+  const { data } = imageData;
 
-  // Sample average corner color
-  const samples = [
-    0,
-    (width - 1) * 4,
-    (height - 1) * width * 4,
-    ((height - 1) * width + (width - 1)) * 4,
-  ];
-  let r0 = 0, g0 = 0, b0 = 0;
-  for (const idx of samples) {
-    r0 += data[idx];
-    g0 += data[idx + 1];
-    b0 += data[idx + 2];
+  const rs: number[] = [];
+  const gs: number[] = [];
+  const bs: number[] = [];
+  const stepX = Math.max(1, Math.floor(w / 10));
+  const stepY = Math.max(1, Math.floor(h / 10));
+  const pushSample = (x: number, y: number) => {
+    const idx = (y * w + x) * 4;
+    if (data[idx + 3] < 200) return;
+    rs.push(data[idx]);
+    gs.push(data[idx + 1]);
+    bs.push(data[idx + 2]);
+  };
+  for (let x = 0; x < w; x += stepX) {
+    pushSample(x, 0);
+    pushSample(x, h - 1);
   }
-  r0 /= samples.length;
-  g0 /= samples.length;
-  b0 /= samples.length;
+  for (let y = 0; y < h; y += stepY) {
+    pushSample(0, y);
+    pushSample(w - 1, y);
+  }
 
-  const isBg = (idx: number) => {
+  if (rs.length === 0) {
+    onProgress?.(100, "Already transparent.");
+    return canvas.toDataURL(formatToMime(format), quality);
+  }
+
+  const median = (arr: number[]) => {
+    const sorted = [...arr].sort((a, b) => a - b);
+    return sorted[Math.floor(sorted.length / 2)];
+  };
+  const r0 = median(rs);
+  const g0 = median(gs);
+  const b0 = median(bs);
+
+  const colorDist = (idx: number) => {
     const dr = data[idx] - r0;
     const dg = data[idx + 1] - g0;
     const db = data[idx + 2] - b0;
-    return Math.sqrt(dr * dr + dg * dg + db * db) <= tolerance;
+    return Math.sqrt(dr * dr * 0.3 + dg * dg * 0.59 + db * db * 0.11) * 1.75;
   };
 
-  // BFS flood fill from outer border pixels
-  const visited = new Uint8Array(width * height);
-  const queue: number[] = [];
+  onProgress?.(50, "Segmenting garment silhouette…");
+  const totalPixels = w * h;
+  const visited = new Uint8Array(totalPixels);
+  const queue = new Int32Array(totalPixels);
+  let qHead = 0;
+  let qTail = 0;
 
-  for (let x = 0; x < width; x++) {
-    queue.push(x);
-    queue.push((height - 1) * width + x);
-  }
-  for (let y = 1; y < height - 1; y++) {
-    queue.push(y * width);
-    queue.push(y * width + (width - 1));
-  }
-
-  let head = 0;
-  while (head < queue.length) {
-    const p = queue[head++];
-    if (visited[p]) continue;
+  const enqueue = (p: number) => {
+    if (visited[p]) return;
     visited[p] = 1;
-    const idx = p * 4;
-    if (!isBg(idx)) continue;
-    data[idx + 3] = 0;
-    const x = p % width;
-    const y = (p - x) / width;
-    if (x > 0 && !visited[p - 1]) queue.push(p - 1);
-    if (x < width - 1 && !visited[p + 1]) queue.push(p + 1);
-    if (y > 0 && !visited[p - width]) queue.push(p - width);
-    if (y < height - 1 && !visited[p + width]) queue.push(p + width);
+    queue[qTail++] = p;
+  };
+
+  for (let x = 0; x < w; x++) {
+    enqueue(x);
+    enqueue((h - 1) * w + x);
+  }
+  for (let y = 1; y < h - 1; y++) {
+    enqueue(y * w);
+    enqueue(y * w + (w - 1));
   }
 
+  const softOuter = tolerance + Math.max(0, feather);
+  let removedCount = 0;
+
+  while (qHead < qTail) {
+    const p = queue[qHead++];
+    const idx = p * 4;
+    const dist = colorDist(idx);
+    if (dist > softOuter) continue;
+
+    if (dist <= tolerance) {
+      data[idx + 3] = 0;
+      removedCount++;
+      const x = p % w;
+      const y = (p - x) / w;
+      if (x > 0) enqueue(p - 1);
+      if (x < w - 1) enqueue(p + 1);
+      if (y > 0) enqueue(p - w);
+      if (y < h - 1) enqueue(p + w);
+    } else if (feather > 0) {
+      const alphaFactor = Math.max(0, Math.min(1, (dist - tolerance) / feather));
+      data[idx + 3] = Math.round(data[idx + 3] * alphaFactor);
+    }
+  }
+
+  if (removedCount > totalPixels * 0.96) {
+    throw new Error("Could not isolate garment from background. Try lowering tolerance or using a contrasting backdrop.");
+  }
+
+  onProgress?.(80, "Applying edge finish…");
   ctx.putImageData(imageData, 0, 0);
+
+  if (backdrop === "cream") {
+    const outCanvas = document.createElement("canvas");
+    outCanvas.width = w;
+    outCanvas.height = h;
+    const outCtx = outCanvas.getContext("2d");
+    if (!outCtx) throw new Error("Canvas unavailable.");
+    outCtx.fillStyle = "#F8F5EF";
+    outCtx.fillRect(0, 0, w, h);
+    outCtx.drawImage(canvas, 0, 0);
+    onProgress?.(100, "Complete.");
+    const out = outCanvas.toDataURL(formatToMime(format), quality);
+    if (format === "webp" && !out.startsWith("data:image/webp")) {
+      return outCanvas.toDataURL("image/jpeg", quality);
+    }
+    return out;
+  }
+
+  onProgress?.(100, "Complete.");
   return canvas.toDataURL("image/png");
 }
 
-/** Detect dominant garment color name from center region of an uploaded image */
+export async function cropImageDataUrl(
+  dataUrl: string,
+  insetPct: { top: number; right: number; bottom: number; left: number },
+  format: ExportImageFormat = "png",
+  quality = 0.88
+): Promise<string> {
+  const img = await loadImage(dataUrl);
+  const left = Math.round(img.width * Math.max(0, Math.min(0.4, insetPct.left)));
+  const top = Math.round(img.height * Math.max(0, Math.min(0.4, insetPct.top)));
+  const right = Math.round(img.width * Math.max(0, Math.min(0.4, insetPct.right)));
+  const bottom = Math.round(img.height * Math.max(0, Math.min(0.4, insetPct.bottom)));
+  const cw = Math.max(24, img.width - left - right);
+  const ch = Math.max(24, img.height - top - bottom);
+
+  const canvas = document.createElement("canvas");
+  canvas.width = cw;
+  canvas.height = ch;
+  const ctx = canvas.getContext("2d");
+  if (!ctx) throw new Error("Canvas unavailable.");
+  ctx.drawImage(img, left, top, cw, ch, 0, 0, cw, ch);
+  const out = canvas.toDataURL(formatToMime(format), quality);
+  if (format === "webp" && !out.startsWith("data:image/webp")) {
+    return canvas.toDataURL("image/jpeg", quality);
+  }
+  return out;
+}
+
 export async function detectDominantColorName(dataUrl: string): Promise<string> {
   const img = await loadImage(dataUrl);
   const canvas = document.createElement("canvas");
@@ -153,11 +290,19 @@ export function loadImage(src: string): Promise<HTMLImageElement> {
   });
 }
 
-/** Generate a clearly simulated flat-lay / overlay visualization preview */
+export interface TryOnComposeOptions {
+  layout?: "board" | "layered";
+  overlayScale?: number;
+  overlayOffsetY?: number;
+  garmentLabels?: string[];
+}
+
 export async function composeLocalTryOnPreview(
   userPhotoUrl: string,
-  garmentImageUrls: string[]
+  garmentImageUrls: string[],
+  options: TryOnComposeOptions = {}
 ): Promise<string> {
+  const { layout = "board", overlayScale = 0.58, overlayOffsetY = 0, garmentLabels = [] } = options;
   const canvas = document.createElement("canvas");
   canvas.width = 720;
   canvas.height = 960;
@@ -169,54 +314,122 @@ export async function composeLocalTryOnPreview(
 
   try {
     const userImg = await loadImage(userPhotoUrl);
-    const scale = Math.min(canvas.width / userImg.width, (canvas.height - 140) / userImg.height);
+    const maxH = layout === "layered" ? canvas.height - 52 : canvas.height - 220;
+    const scale = Math.min(canvas.width / userImg.width, maxH / userImg.height);
     const w = userImg.width * scale;
     const h = userImg.height * scale;
-    ctx.drawImage(userImg, (canvas.width - w) / 2, 30, w, h);
+    ctx.drawImage(userImg, (canvas.width - w) / 2, 22, w, h);
   } catch {
     ctx.fillStyle = "#E6E1D6";
-    ctx.fillRect(40, 30, canvas.width - 80, canvas.height - 180);
+    ctx.fillRect(40, 24, canvas.width - 80, canvas.height - 230);
   }
 
-  // Draw garments cleanly along side/bottom styling strip
   const valid = garmentImageUrls.slice(0, 4);
-  const cardW = 148;
-  const cardH = 148;
-  const startX = (canvas.width - (valid.length * cardW + (valid.length - 1) * 16)) / 2;
-  const y = canvas.height - 178;
 
-  for (let i = 0; i < valid.length; i++) {
-    const x = startX + i * (cardW + 16);
-    ctx.fillStyle = "#FFFDF9";
-    ctx.strokeStyle = "#DDD9CE";
-    ctx.lineWidth = 2;
-    ctx.beginPath();
-    ctx.roundRect(x, y, cardW, cardH, 12);
-    ctx.fill();
-    ctx.stroke();
-
+  if (layout === "layered" && valid.length > 0) {
     try {
-      const gImg = await loadImage(valid[i]);
-      const sc = Math.min((cardW - 18) / gImg.width, (cardH - 18) / gImg.height);
-      const gw = gImg.width * sc;
-      const gh = gImg.height * sc;
-      ctx.drawImage(gImg, x + (cardW - gw) / 2, y + (cardH - gh) / 2, gw, gh);
+      const topImg = await loadImage(valid[0]);
+      const gw = canvas.width * overlayScale;
+      const gh = (topImg.height / Math.max(1, topImg.width)) * gw;
+      ctx.save();
+      ctx.globalAlpha = 0.88;
+      ctx.shadowColor = "rgba(37, 42, 36, 0.16)";
+      ctx.shadowBlur = 16;
+      ctx.drawImage(
+        topImg,
+        (canvas.width - gw) / 2,
+        canvas.height * 0.24 + overlayOffsetY,
+        gw,
+        gh
+      );
+      ctx.restore();
     } catch {
-      // ignore unloadable garment image
+      // keep base photo if garment fails
+    }
+
+    if (valid.length > 1) {
+      const rest = valid.slice(1, 4);
+      const sz = 92;
+      for (let i = 0; i < rest.length; i++) {
+        const x = canvas.width - (rest.length - i) * (sz + 10) - 16;
+        const y = canvas.height - sz - 42;
+        ctx.fillStyle = "rgba(255, 253, 249, 0.94)";
+        ctx.strokeStyle = "#DDD9CE";
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.roundRect(x, y, sz, sz, 10);
+        ctx.fill();
+        ctx.stroke();
+        try {
+          const gImg = await loadImage(rest[i]);
+          const sc = Math.min((sz - 12) / gImg.width, (sz - 12) / gImg.height);
+          ctx.drawImage(
+            gImg,
+            x + (sz - gImg.width * sc) / 2,
+            y + (sz - gImg.height * sc) / 2,
+            gImg.width * sc,
+            gImg.height * sc
+          );
+        } catch {
+          // skip
+        }
+      }
+    }
+  } else {
+    const count = Math.max(1, valid.length);
+    const cardW = count === 4 ? 152 : 164;
+    const cardH = 152;
+    const startX = (canvas.width - (count * cardW + (count - 1) * 14)) / 2;
+    const y = canvas.height - 196;
+
+    for (let i = 0; i < valid.length; i++) {
+      const x = startX + i * (cardW + 14);
+      ctx.fillStyle = "#FFFDF9";
+      ctx.strokeStyle = "#DDD9CE";
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.roundRect(x, y, cardW, cardH, 12);
+      ctx.fill();
+      ctx.stroke();
+
+      try {
+        const gImg = await loadImage(valid[i]);
+        const sc = Math.min((cardW - 18) / gImg.width, (cardH - 34) / gImg.height);
+        const gw = gImg.width * sc;
+        const gh = gImg.height * sc;
+        ctx.drawImage(gImg, x + (cardW - gw) / 2, y + 10 + (cardH - 34 - gh) / 2, gw, gh);
+      } catch {
+        ctx.fillStyle = "#E6E1D6";
+        ctx.fillRect(x + 14, y + 14, cardW - 28, cardH - 42);
+      }
+
+      const label = (garmentLabels[i] || "").slice(0, 18);
+      if (label) {
+        ctx.fillStyle = "#444A40";
+        ctx.font = "11px sans-serif";
+        ctx.textAlign = "center";
+        ctx.fillText(label, x + cardW / 2, y + cardH - 10);
+      }
     }
   }
 
-  // Subtle honest watermark bar
-  ctx.fillStyle = "rgba(55, 75, 59, 0.9)";
-  ctx.fillRect(0, canvas.height - 26, canvas.width, 26);
+  ctx.fillStyle = "rgba(55, 75, 59, 0.94)";
+  ctx.fillRect(0, canvas.height - 30, canvas.width, 30);
   ctx.fillStyle = "#F8F5EF";
   ctx.font = "11px sans-serif";
   ctx.textAlign = "center";
   ctx.fillText(
-    "SIMULATED STYLE VISUALIZATION — NOT A PHYSICAL FIT GUARANTEE · WAREROOM",
+    "2D STYLING PREVIEW (NOT AI VIRTUAL TRY-ON OR FIT GUARANTEE) · WAREROOM",
     canvas.width / 2,
-    canvas.height - 9
+    canvas.height - 11
   );
 
-  return canvas.toDataURL("image/jpeg", 0.88);
+  return canvas.toDataURL("image/png");
+}
+
+export function downloadDataUrl(filename: string, dataUrl: string) {
+  const a = document.createElement("a");
+  a.href = dataUrl;
+  a.download = filename;
+  a.click();
 }

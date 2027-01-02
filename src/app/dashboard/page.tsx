@@ -20,6 +20,7 @@ import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { dateKey, formatMoney } from "@/lib/utils";
 import { suggestOutfits } from "@/lib/engine";
+import { scoreOutfit } from "@/lib/outfit-score";
 
 export default function DashboardPage() {
   const { ready, state, weatherBusy, refreshWeather, saveOutfit, toast } = useStudio();
@@ -47,6 +48,17 @@ export default function DashboardPage() {
       count: 1,
     })[0];
   }, [state.garments, state.weather?.temperature, state.profile.culture_preference, state.profile.color_season]);
+
+  const dailyScore = useMemo(() => {
+    const activeIds = todaysOutfit?.garment_ids || dailySuggestion?.garment_ids || [];
+    if (!activeIds.length) return null;
+    return scoreOutfit(activeIds, state.garments, {
+      occasion: todaysOutfit?.occasion || dailySuggestion?.occasion || "Everyday",
+      temp: state.weather?.temperature ?? null,
+      culture: state.profile.culture_preference,
+      colorSeason: state.profile.color_season,
+    });
+  }, [todaysOutfit, dailySuggestion, state.garments, state.weather?.temperature, state.profile.culture_preference, state.profile.color_season]);
 
   async function saveDailySuggestion() {
     if (!dailySuggestion) return;
@@ -129,9 +141,16 @@ export default function DashboardPage() {
             <div className="editorial-card p-6 lg:col-span-8">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div>
-                  <Badge variant={todaysOutfit ? "sage" : "sand"}>
-                    {todaysOutfit ? "Planned for today" : "Suggested pairing"}
-                  </Badge>
+                  <div className="flex flex-wrap items-center gap-2">
+                    <Badge variant={todaysOutfit ? "sage" : "sand"}>
+                      {todaysOutfit ? "Planned for today" : "Suggested pairing"}
+                    </Badge>
+                    {dailyScore && (
+                      <Badge variant={dailyScore.overall >= 75 ? "forest" : "outline"}>
+                        Score {dailyScore.overall}/100 · {dailyScore.tier}
+                      </Badge>
+                    )}
+                  </div>
                   <h2 className="mt-2 font-serif text-3xl font-medium text-[#252A24]">
                     {todaysOutfit?.name || dailySuggestion?.name || "Build your first outfit"}
                   </h2>

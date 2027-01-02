@@ -1,8 +1,8 @@
-// WAREROOM Service Worker
+// WAREROOM Service Worker v2
 // Caches ONLY public app shell and branding assets. NEVER caches private authenticated
 // API responses, Supabase signed storage URLs, or personal wardrobe imagery.
 
-const CACHE_NAME = 'wareroom-shell-v1';
+const CACHE_NAME = 'wareroom-shell-v2';
 const PUBLIC_SHELL = [
   '/',
   '/manifest.json',
@@ -52,7 +52,6 @@ self.addEventListener('fetch', (event) => {
 
   const url = new URL(req.url);
 
-  // Never cache cross-origin, Supabase, API routes, or authenticated dynamic data
   if (url.origin !== self.location.origin) return;
   if (
     url.pathname.startsWith('/api/') ||
@@ -62,7 +61,6 @@ self.addEventListener('fetch', (event) => {
     return;
   }
 
-  // Always check network first for manifest and service worker updates
   if (url.pathname === '/manifest.json') {
     event.respondWith(
       fetch(req)
@@ -78,7 +76,6 @@ self.addEventListener('fetch', (event) => {
     return;
   }
 
-  // Static public images & branding assets: stale-while-revalidate
   if (
     url.pathname.startsWith('/images/') ||
     url.pathname.startsWith('/branding/') ||
@@ -102,7 +99,6 @@ self.addEventListener('fetch', (event) => {
     return;
   }
 
-  // Navigation requests: network-first, fall back to cached public landing or offline notice
   if (req.mode === 'navigate') {
     event.respondWith(
       fetch(req).catch(async () => {
@@ -115,4 +111,50 @@ self.addEventListener('fetch', (event) => {
       })
     );
   }
+});
+
+self.addEventListener('push', (event) => {
+  if (!event.data) return;
+  let payload = {
+    title: 'WAREROOM Daily Edit',
+    body: 'Your daily outfit suggestion is ready.',
+    href: '/notifications',
+  };
+  try {
+    const parsed = event.data.json();
+    payload = {
+      title: String(parsed.title || payload.title).slice(0, 80),
+      body: String(parsed.body || payload.body).slice(0, 180),
+      href: typeof parsed.href === 'string' && parsed.href.startsWith('/') ? parsed.href : '/notifications',
+    };
+  } catch {
+    // keep safe defaults
+  }
+
+  event.waitUntil(
+    self.registration.showNotification(payload.title, {
+      body: payload.body,
+      icon: '/branding/icon-192x192.png',
+      badge: '/branding/icon-192x192.png',
+      data: { href: payload.href },
+      tag: 'wareroom-daily-outfit',
+      renotify: false,
+    })
+  );
+});
+
+self.addEventListener('notificationclick', (event) => {
+  event.notification.close();
+  const target = (event.notification.data && event.notification.data.href) || '/notifications';
+  event.waitUntil(
+    self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then((clients) => {
+      for (const client of clients) {
+        if ('focus' in client) {
+          client.navigate(target).catch(() => {});
+          return client.focus();
+        }
+      }
+      if (self.clients.openWindow) return self.clients.openWindow(target);
+    })
+  );
 });

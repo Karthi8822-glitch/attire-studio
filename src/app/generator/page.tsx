@@ -5,6 +5,7 @@ import { Wand2, Lock, Unlock, Bookmark, CalendarPlus, RefreshCw } from "lucide-r
 import { AppShell } from "@/components/app-shell";
 import { useStudio } from "@/components/providers/studio-provider";
 import { GarmentVisual } from "@/components/garment-visual";
+import { OutfitScoreCard } from "@/components/outfit-score-card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { OCCASIONS } from "@/lib/constants";
@@ -13,7 +14,7 @@ import type { CulturePreference, RecommendedOutfitDraft } from "@/lib/types";
 import { dateKey } from "@/lib/utils";
 
 export default function GeneratorPage() {
-  const { state, saveOutfit, scheduleOutfit, toast } = useStudio();
+  const { state, saveOutfit, scheduleOutfit, addFeedback, toast } = useStudio();
   const [occasion, setOccasion] = useState("Everyday");
   const [culture, setCulture] = useState<CulturePreference>(state.profile.culture_preference);
   const [tempInput, setTempInput] = useState<string>(
@@ -199,6 +200,38 @@ export default function GeneratorPage() {
                 </div>
 
                 <p className="mt-3 text-xs leading-relaxed text-[#666C61]">{draft.reason}</p>
+
+                <div className="mt-3">
+                  <OutfitScoreCard
+                    garmentIds={draft.garment_ids}
+                    wardrobe={state.garments}
+                    occasion={draft.occasion}
+                    temp={tempInput.trim() === "" ? state.weather?.temperature ?? null : Number(tempInput)}
+                    culture={draft.culture}
+                    colorSeason={state.profile.color_season}
+                    feedback={state.feedback}
+                    compact
+                    onSwapGarment={(replaceId, withId) => {
+                      setResults((prev) =>
+                        prev.map((item) =>
+                          item.id === draft.id
+                            ? {
+                                ...item,
+                                garment_ids: item.garment_ids.map((id) =>
+                                  id === replaceId ? withId : id
+                                ),
+                              }
+                            : item
+                        )
+                      );
+                      toast("Swapped garment and recalculated outfit score.", "success");
+                    }}
+                    onFeedback={(signal) => {
+                      addFeedback({ signal, context: { source: "generator", occasion: draft.occasion } });
+                      toast(signal === "like" ? "Thanks — saved positive feedback." : "Noted — we'll adjust future pairings.", "info");
+                    }}
+                  />
+                </div>
 
                 <div className="mt-4 flex flex-wrap gap-2">
                   <Button size="sm" onClick={() => saveDraft(draft)}>

@@ -6,6 +6,7 @@ import { Heart, Star, CheckCircle2, Trash2, CalendarPlus, Share2, Plus } from "l
 import { AppShell } from "@/components/app-shell";
 import { useStudio } from "@/components/providers/studio-provider";
 import { GarmentVisual } from "@/components/garment-visual";
+import { OutfitScoreCard } from "@/components/outfit-score-card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Modal } from "@/components/ui/modal";
@@ -160,6 +161,25 @@ export default function SavedLooksPage() {
                 </div>
 
                 {o.reason && <p className="mt-2 text-xs text-[#666C61]">{o.reason}</p>}
+
+                <div className="mt-3">
+                  <OutfitScoreCard
+                    garmentIds={o.garment_ids}
+                    wardrobe={state.garments}
+                    occasion={o.occasion}
+                    temp={state.weather?.temperature ?? null}
+                    culture={o.culture}
+                    colorSeason={state.profile.color_season}
+                    feedback={state.feedback}
+                    compact
+                    onSwapGarment={async (replaceId, withId) => {
+                      await updateOutfit(o.id, {
+                        garment_ids: o.garment_ids.map((id) => (id === replaceId ? withId : id)),
+                      });
+                      toast("Updated outfit with wardrobe-validated swap.", "success");
+                    }}
+                  />
+                </div>
 
                 <div className="mt-4 flex flex-wrap items-center gap-2 border-t border-[#EAE6DC] pt-3">
                   <Button

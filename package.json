@@ -8,7 +8,7 @@
     "start": "next start",
     "lint": "next lint",
     "typecheck": "tsc --noEmit",
-    "test": "node --test legacy-starter/engine.test.js src/lib/engine.test.mjs"
+    "test": "node --test legacy-starter/engine.test.js src/lib/engine.test.mjs src/lib/features.test.mjs"
   },
   "dependencies": {
     "@google/genai": "^3.12.0",

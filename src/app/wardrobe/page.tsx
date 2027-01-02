@@ -34,9 +34,13 @@ import {
 import type { CultureStyle, Garment, GarmentCategory } from "@/lib/types";
 import {
   compressImageFile,
+  cropImageDataUrl,
   detectDominantColorName,
   removeSimpleBackground,
+  type BackdropMode,
+  type ExportImageFormat,
 } from "@/lib/image-tools";
+import { BeforeAfterSlider } from "@/components/before-after-slider";
 import { detectDuplicates } from "@/lib/engine";
 import { dateKey, formatMoney } from "@/lib/utils";
 
@@ -99,6 +103,14 @@ export default function WardrobePage() {
   const [saving, setSaving] = useState(false);
   const [tagging, setTagging] = useState(false);
   const [bgBusy, setBgBusy] = useState(false);
+  const [bgProgress, setBgProgress] = useState<{ pct: number; stage: string } | null>(null);
+  const [originalImageUrl, setOriginalImageUrl] = useState<string>("");
+  const [autoCleanBg, setAutoCleanBg] = useState(false);
+  const [bgTolerance, setBgTolerance] = useState(42);
+  const [bgBackdrop, setBgBackdrop] = useState<BackdropMode>("transparent");
+  const [bgFormat, setBgFormat] = useState<ExportImageFormat>("png");
+  const [compareBg, setCompareBg] = useState(false);
+  const [batchStatus, setBatchStatus] = useState<{ total: number; done: number; failed: number } | null>(null);
   const [deleteTarget, setDeleteTarget] = useState<Garment | null>(null);
 
   // Camera capture modal
@@ -129,10 +141,16 @@ export default function WardrobePage() {
 
   function openAdd() {
     setDraft(emptyDraft());
+    setOriginalImageUrl("");
+    setCompareBg(false);
+    setBgProgress(null);
     setModalOpen(true);
   }
 
   function openEdit(g: Garment) {
+    setOriginalImageUrl(g.image_url);
+    setCompareBg(false);
+    setBgProgress(null);
     setDraft({
       id: g.id,
       name: g.name,
@@ -161,9 +179,28 @@ export default function WardrobePage() {
   async function handleFileSelect(file: File | undefined) {
     if (!file) return;
     try {
-      const compressed = await compressImageFile(file);
+      const compressed = await compressImageFile(file, 900, 0.85, bgFormat);
       const dominant = await detectDominantColorName(compressed);
+      setOriginalImageUrl(compressed);
+      setCompareBg(false);
       setDraft((d) => ({ ...d, image_url: compressed, color: dominant, bg_removed: false }));
+      if (autoCleanBg) {
+        try {
+          setBgBusy(true);
+          const cutout = await removeSimpleBackground(compressed, bgTolerance, {
+            backdrop: bgBackdrop,
+            format: bgBackdrop === "transparent" ? "png" : bgFormat,
+            onProgress: (pct, stage) => setBgProgress({ pct, stage }),
+          });
+          setDraft((d) => ({ ...d, image_url: cutout, bg_removed: bgBackdrop !== "original" }));
+          setCompareBg(true);
+        } catch {
+          toast("Auto background cleanup skipped — keeping original photo.", "info");
+        } finally {
+          setBgBusy(false);
+          setBgProgress(null);
+        }
+      }
       await runAutoTag(compressed, file.name, dominant);
     } catch (e) {
       toast(e instanceof Error ? e.message : "Could not process image.", "error");
@@ -214,27 +251,78 @@ export default function WardrobePage() {
   }
 
   async function handleRemoveBackground() {
-    if (!draft.image_url) return;
+    const source = originalImageUrl || draft.image_url;
+    if (!source) return;
+    if (bgBackdrop === "original") {
+      setDraft((d) => ({ ...d, image_url: source, bg_removed: false }));
+      setCompareBg(false);
+      toast("Restored original image.", "info");
+      return;
+    }
     setBgBusy(true);
     try {
-      const cutout = await removeSimpleBackground(draft.image_url, 44);
+      const cutout = await removeSimpleBackground(source, bgTolerance, {
+        backdrop: bgBackdrop,
+        format: bgBackdrop === "transparent" ? "png" : bgFormat,
+        onProgress: (pct, stage) => setBgProgress({ pct, stage }),
+      });
       setDraft((d) => ({ ...d, image_url: cutout, bg_removed: true }));
-      toast("Light background removed locally.", "success");
-    } catch {
-      toast("Background removal works best on solid light backgrounds.", "error");
+      setCompareBg(true);
+      toast(
+        bgBackdrop === "cream"
+          ? "Background replaced with WAREROOM cream locally."
+          : "Background removed locally.",
+        "success"
+      );
+    } catch (err) {
+      toast(
+        err instanceof Error ? err.message : "Background removal works best on solid light backgrounds.",
+        "error"
+      );
     } finally {
       setBgBusy(false);
+      setBgProgress(null);
+    }
+  }
+
+  async function handleCropTrim() {
+    if (!draft.image_url) return;
+    try {
+      const cropped = await cropImageDataUrl(
+        draft.image_url,
+        { top: 0.08, right: 0.08, bottom: 0.08, left: 0.08 },
+        draft.bg_removed ? "png" : bgFormat,
+        0.88
+      );
+      setDraft((d) => ({ ...d, image_url: cropped }));
+      toast("Trimmed 8% border margin.", "success");
+    } catch {
+      toast("Could not crop image.", "error");
     }
   }
 
   async function handleBulkUpload(files: FileList | null) {
     if (!files || !files.length) return;
     const list = Array.from(files).slice(0, 12);
-    toast(`Processing ${list.length} garment image${list.length > 1 ? "s" : ""}…`, "info");
+    setBatchStatus({ total: list.length, done: 0, failed: 0 });
     const itemsToAdd: Array<Omit<Garment, "id" | "created_at" | "wears">> = [];
-    for (const file of list) {
+    let failed = 0;
+    for (let idx = 0; idx < list.length; idx++) {
+      const file = list[idx];
       try {
-        const compressed = await compressImageFile(file);
+        let compressed = await compressImageFile(file, 900, 0.84, bgFormat);
+        let bgRemoved = false;
+        if (autoCleanBg) {
+          try {
+            compressed = await removeSimpleBackground(compressed, bgTolerance, {
+              backdrop: bgBackdrop,
+              format: bgBackdrop === "transparent" ? "png" : bgFormat,
+            });
+            bgRemoved = bgBackdrop !== "original";
+          } catch {
+            // graceful fallback to original compressed photo
+          }
+        }
         const color = await detectDominantColorName(compressed);
         const res = await fetch("/api/tag-garment", {
           method: "POST",
@@ -260,18 +348,25 @@ export default function WardrobePage() {
           laundry: false,
           favourite: false,
           image_url: compressed,
-          bg_removed: false,
-          ai_tagged: data?.mode === "openai",
+          bg_removed: bgRemoved,
+          ai_tagged: data?.mode === "gemini" || data?.mode === "openai",
           notes: "Added via bulk upload — review price & details.",
         });
       } catch {
-        // Skip invalid individual files
+        failed++;
       }
+      setBatchStatus({ total: list.length, done: idx + 1, failed });
     }
     if (itemsToAdd.length) {
       await bulkAddGarments(itemsToAdd);
-      toast(`Added ${itemsToAdd.length} clothing item${itemsToAdd.length > 1 ? "s" : ""}.`, "success");
+      toast(
+        `Added ${itemsToAdd.length} item${itemsToAdd.length > 1 ? "s" : ""}${failed ? ` (${failed} skipped)` : ""}.`,
+        failed ? "info" : "success"
+      );
+    } else if (failed) {
+      toast(`All ${failed} image(s) failed to process.`, "error");
     }
+    setTimeout(() => setBatchStatus(null), 2500);
   }
 
   async function openCamera() {
@@ -388,6 +483,22 @@ export default function WardrobePage() {
         </>
       }
     >
+      {/* Batch Upload Progress */}
+      {batchStatus && (
+        <div className="mb-4 rounded-xl border border-[#DDD9CE] bg-[#FFFDF9] p-3 text-xs">
+          <div className="mb-1.5 flex justify-between">
+            <span>Processing batch upload… ({batchStatus.done}/{batchStatus.total})</span>
+            {batchStatus.failed > 0 && <span className="text-[#9B3F36]">{batchStatus.failed} failed</span>}
+          </div>
+          <div className="h-1.5 overflow-hidden rounded-full bg-[#E6E2D8]">
+            <div
+              className="h-full bg-[#374B3B] transition-all"
+              style={{ width: `${Math.round((batchStatus.done / Math.max(1, batchStatus.total)) * 100)}%` }}
+            />
+          </div>
+        </div>
+      )}
+
       {/* Duplicate Alert */}
       {duplicates.length > 0 && (
         <div className="mb-6 flex items-start gap-3 rounded-2xl border border-[#E4CEBA] bg-[#EDDBCB]/50 p-4 text-xs text-[#4C4338]">
@@ -537,18 +648,39 @@ export default function WardrobePage() {
       >
         <form onSubmit={handleSave} className="space-y-4">
           <div className="flex flex-col gap-5 sm:flex-row">
-            <div className="w-full sm:w-52 shrink-0">
-              <GarmentVisual
-                garment={{
-                  name: draft.name || "Preview",
-                  category: draft.category,
-                  color: draft.color,
-                  image_url: draft.image_url,
-                  bg_removed: draft.bg_removed,
-                }}
-                className="h-44 w-full border border-[#DDD9CE]"
-              />
-              <label className="mt-2 flex cursor-pointer items-center justify-center gap-1.5 rounded-lg border border-[#DDD9CE] bg-[#FFFDF9] px-3 py-1.5 text-xs font-medium text-[#374B3B] hover:bg-[#F0ECE2]">
+            <div className="w-full sm:w-56 shrink-0 space-y-2">
+              {compareBg && originalImageUrl && draft.image_url ? (
+                <BeforeAfterSlider
+                  beforeSrc={originalImageUrl}
+                  afterSrc={draft.image_url}
+                  beforeLabel="Original"
+                  afterLabel="Cleaned"
+                  checkerboard={bgBackdrop === "transparent"}
+                  className="[&>div]:h-44"
+                />
+              ) : (
+                <GarmentVisual
+                  garment={{
+                    name: draft.name || "Preview",
+                    category: draft.category,
+                    color: draft.color,
+                    image_url: draft.image_url,
+                    bg_removed: draft.bg_removed,
+                  }}
+                  className="h-44 w-full border border-[#DDD9CE]"
+                />
+              )}
+
+              {bgProgress && (
+                <div className="space-y-1 text-[10px] text-[#51574D]">
+                  <p>{bgProgress.stage} ({bgProgress.pct}%)</p>
+                  <div className="h-1 overflow-hidden rounded-full bg-[#E6E2D8]">
+                    <div className="h-full bg-[#374B3B]" style={{ width: `${bgProgress.pct}%` }} />
+                  </div>
+                </div>
+              )}
+
+              <label className="flex cursor-pointer items-center justify-center gap-1.5 rounded-lg border border-[#DDD9CE] bg-[#FFFDF9] px-3 py-1.5 text-xs font-medium text-[#374B3B] hover:bg-[#F0ECE2]">
                 <Upload className="h-3.5 w-3.5" />
                 Upload photo
                 <input
@@ -558,7 +690,8 @@ export default function WardrobePage() {
                   onChange={(e) => handleFileSelect(e.target.files?.[0])}
                 />
               </label>
-              <div className="mt-1.5 grid grid-cols-2 gap-1.5">
+
+              <div className="grid grid-cols-2 gap-1.5">
                 <Button
                   type="button"
                   variant="outline"
@@ -581,6 +714,75 @@ export default function WardrobePage() {
                   <Sparkles className="h-3 w-3 shrink-0" />
                   <span className="truncate">{tagging ? "…" : "Auto-tag"}</span>
                 </Button>
+              </div>
+
+              {/* Background Removal Controls */}
+              <div className="space-y-1.5 rounded-lg border border-[#EAE6DC] bg-[#F8F5EF] p-2 text-[10px]">
+                <label className="flex items-center gap-1.5 text-[#3D4339] cursor-pointer">
+                  <input
+                    type="checkbox"
+                    checked={autoCleanBg}
+                    onChange={(e) => setAutoCleanBg(e.target.checked)}
+                    className="accent-[#374B3B]"
+                  />
+                  Auto-clean BG on upload
+                </label>
+                <div className="grid grid-cols-3 gap-1">
+                  {(["transparent", "cream", "original"] as BackdropMode[]).map((b) => (
+                    <button
+                      key={b}
+                      type="button"
+                      onClick={() => setBgBackdrop(b)}
+                      className={`rounded border px-1 py-0.5 capitalize cursor-pointer ${
+                        bgBackdrop === b ? "border-[#374B3B] bg-[#374B3B] text-[#FFFDF9]" : "border-[#DDD9CE] bg-[#FFFDF9] text-[#51574D]"
+                      }`}
+                    >
+                      {b === "transparent" ? "Clear" : b}
+                    </button>
+                  ))}
+                </div>
+                <label className="block text-[#666C61]">
+                  Edge tolerance ({bgTolerance})
+                  <input
+                    type="range"
+                    min={18}
+                    max={85}
+                    value={bgTolerance}
+                    onChange={(e) => setBgTolerance(Number(e.target.value))}
+                    className="w-full accent-[#374B3B]"
+                  />
+                </label>
+                <div className="flex items-center justify-between gap-1">
+                  <select
+                    value={bgFormat}
+                    onChange={(e) => setBgFormat(e.target.value as ExportImageFormat)}
+                    className="rounded border border-[#DDD9CE] bg-[#FFFDF9] px-1 py-0.5 text-[10px]"
+                    aria-label="Output image format"
+                  >
+                    <option value="webp">WebP</option>
+                    <option value="png">PNG</option>
+                  </select>
+                  <button
+                    type="button"
+                    disabled={!draft.image_url}
+                    onClick={handleCropTrim}
+                    className="rounded border border-[#DDD9CE] bg-[#FFFDF9] px-2 py-0.5 text-[10px] font-medium text-[#374B3B] disabled:opacity-50 cursor-pointer"
+                  >
+                    Crop 8%
+                  </button>
+                  {originalImageUrl && draft.bg_removed && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setDraft((d) => ({ ...d, image_url: originalImageUrl, bg_removed: false }));
+                        setCompareBg(false);
+                      }}
+                      className="rounded border border-[#DDD9CE] bg-[#FFFDF9] px-1.5 py-0.5 text-[10px] text-[#7C553E] cursor-pointer"
+                    >
+                      Restore
+                    </button>
+                  )}
+                </div>
               </div>
             </div>
 

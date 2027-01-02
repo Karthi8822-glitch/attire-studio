@@ -13,6 +13,7 @@ import {
 import { AppShell } from "@/components/app-shell";
 import { useStudio } from "@/components/providers/studio-provider";
 import { GarmentVisual } from "@/components/garment-visual";
+import { OutfitScoreCard } from "@/components/outfit-score-card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { BrandLogo } from "@/components/brand-logo";
@@ -276,6 +277,18 @@ export default function StylistPage() {
                               ))}
                             </div>
                             <p className="mt-2.5 text-[11px] leading-relaxed text-[#666C61]">{outfit.reason}</p>
+                            <div className="mt-2.5">
+                              <OutfitScoreCard
+                                garmentIds={outfit.garment_ids}
+                                wardrobe={state.garments}
+                                occasion={outfit.occasion}
+                                temp={state.weather?.temperature ?? null}
+                                culture={outfit.culture}
+                                colorSeason={state.profile.color_season}
+                                feedback={state.feedback}
+                                compact
+                              />
+                            </div>
                             <div className="mt-3 flex flex-wrap gap-1.5">
                               <Button size="sm" onClick={() => handleSaveDraft(outfit)}>
                                 <Bookmark className="h-3.5 w-3.5" />
