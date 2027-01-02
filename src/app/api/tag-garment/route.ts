@@ -101,13 +101,13 @@ export async function POST(request: NextRequest) {
 
     const aiResult = await generateAiTextOrJson({
       systemPrompt:
-        "You are a garment cataloging assistant specializing in Western and Indian fashion. Respond ONLY with valid JSON.",
+        "You are a garment cataloging assistant specializing in Western and Indian fashion. Respond ONLY with a single compact valid JSON object.",
       userPrompt:
-        "Identify this garment. Return JSON with keys: name, category (Top|Bottom|Shoes|Outerwear|Accessory|Dress|Ethnic|Activewear), subcategory, culture (Western|Indian|Fusion), color, pattern, material, seasons (array), occasions (array).",
+        "Identify the primary garment in this photo. Return JSON object with keys: name, category (Top|Bottom|Shoes|Outerwear|Accessory|Dress|Ethnic|Activewear), subcategory, culture (Western|Indian|Fusion), color, pattern, material, seasons (array of strings), occasions (array of strings).",
       imageDataUrl,
       jsonMode: true,
       temperature: 0.2,
-      maxTokens: 320,
+      maxTokens: 600,
     });
 
     if (!aiResult) {
@@ -119,12 +119,28 @@ export async function POST(request: NextRequest) {
       });
     }
 
-    const cleaned = aiResult.text.replace(/^```json\s*/i, "").replace(/```\s*$/, "").trim();
+    let parsedAttrs: Record<string, unknown> = {};
+    try {
+      const cleaned = aiResult.text.replace(/^```json\s*/i, "").replace(/```\s*$/, "").trim();
+      const jsonVal = JSON.parse(cleaned);
+      const obj = Array.isArray(jsonVal) ? jsonVal[0] : jsonVal;
+      if (obj && typeof obj === "object") {
+        parsedAttrs = obj as Record<string, unknown>;
+      }
+    } catch {
+      return NextResponse.json({
+        mode: "local",
+        provider: "local",
+        notice: "Vision response could not be parsed cleanly — fell back to local color & filename analysis.",
+        attributes: heuristic,
+      });
+    }
+
     return NextResponse.json({
       mode: aiResult.provider,
       provider: aiResult.provider,
       model: aiResult.model,
-      attributes: { ...heuristic, ...JSON.parse(cleaned) },
+      attributes: { ...heuristic, ...parsedAttrs },
     });
   } catch {
     return NextResponse.json({ error: "Garment tagging unavailable." }, { status: 500 });
