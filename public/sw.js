@@ -1,15 +1,25 @@
-// Attire Studio Service Worker
-// Caches ONLY public app shell assets. NEVER caches private authenticated API responses,
-// Supabase signed storage URLs, or personal wardrobe imagery.
+// WAREROOM Service Worker
+// Caches ONLY public app shell and branding assets. NEVER caches private authenticated
+// API responses, Supabase signed storage URLs, or personal wardrobe imagery.
 
-const CACHE_NAME = 'attire-studio-shell-v3';
+const CACHE_NAME = 'wareroom-shell-v1';
 const PUBLIC_SHELL = [
   '/',
   '/manifest.json',
-  '/icon.svg',
-  '/icon-192.png',
-  '/icon-512.png',
-  '/apple-touch-icon.png',
+  '/branding/logo.svg',
+  '/branding/wordmark.svg',
+  '/branding/logo-full.svg',
+  '/branding/logo-light.svg',
+  '/branding/logo-dark.svg',
+  '/branding/app-icon.svg',
+  '/branding/app-icon-light.svg',
+  '/branding/favicon.svg',
+  '/branding/apple-touch-icon-180x180.png',
+  '/branding/icon-192x192.png',
+  '/branding/icon-512x512.png',
+  '/branding/maskable-icon-192x192.png',
+  '/branding/maskable-icon-512x512.png',
+  '/branding/og-image-1200x630.png',
   '/images/hero-editorial.jpg',
   '/images/flatlay-western.jpg',
   '/images/flatlay-indian.jpg',
@@ -26,7 +36,11 @@ self.addEventListener('install', (event) => {
 self.addEventListener('activate', (event) => {
   event.waitUntil(
     caches.keys().then((keys) =>
-      Promise.all(keys.filter((k) => k !== CACHE_NAME).map((k) => caches.delete(k)))
+      Promise.all(
+        keys
+          .filter((k) => k !== CACHE_NAME && (k.startsWith('attire-studio-') || k.startsWith('wareroom-')))
+          .map((k) => caches.delete(k))
+      )
     )
   );
   self.clients.claim();
@@ -48,11 +62,28 @@ self.addEventListener('fetch', (event) => {
     return;
   }
 
-  // Static public images & icons: stale-while-revalidate
+  // Always check network first for manifest and service worker updates
+  if (url.pathname === '/manifest.json') {
+    event.respondWith(
+      fetch(req)
+        .then((res) => {
+          if (res.ok) {
+            const clone = res.clone();
+            caches.open(CACHE_NAME).then((c) => c.put(req, clone));
+          }
+          return res;
+        })
+        .catch(() => caches.match(req))
+    );
+    return;
+  }
+
+  // Static public images & branding assets: stale-while-revalidate
   if (
     url.pathname.startsWith('/images/') ||
-    url.pathname === '/icon.svg' ||
-    url.pathname === '/manifest.json'
+    url.pathname.startsWith('/branding/') ||
+    url.pathname === '/favicon.ico' ||
+    url.pathname === '/apple-touch-icon.png'
   ) {
     event.respondWith(
       caches.match(req).then((cached) => {
@@ -71,10 +102,17 @@ self.addEventListener('fetch', (event) => {
     return;
   }
 
-  // Navigation requests: network-first, fall back to cached public landing only
+  // Navigation requests: network-first, fall back to cached public landing or offline notice
   if (req.mode === 'navigate') {
     event.respondWith(
-      fetch(req).catch(() => caches.match('/'))
+      fetch(req).catch(async () => {
+        const cachedHome = await caches.match('/');
+        if (cachedHome) return cachedHome;
+        return new Response(
+          '<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>WAREROOM — Offline</title><style>body{margin:0;min-height:100dvh;display:flex;align-items:center;justify-content:center;background:#F8F5EF;color:#252A24;font-family:-apple-system,BlinkMacSystemFont,sans-serif;text-align:center;padding:24px}h1{font-weight:500;margin:16px 0 8px}p{color:#666C61;font-size:14px;max-width:340px;margin:0 auto}</style></head><body><div><img src="/branding/logo.svg" alt="WAREROOM" width="84" height="48"><h1>You are offline</h1><p>WAREROOM needs a connection to sync your wardrobe and reach WareRoom AI. Reconnect and refresh to continue.</p></div></body></html>',
+          { status: 503, headers: { 'Content-Type': 'text/html; charset=utf-8' } }
+        );
+      })
     );
   }
 });

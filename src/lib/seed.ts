@@ -341,7 +341,7 @@ export const INITIAL_NOTIFICATIONS: StudioNotification[] = [
   {
     id: "notif-welcome",
     category: "studio",
-    title: "Welcome to Attire Studio",
+    title: "Welcome to WAREROOM",
     body: "Sample Western & Indian pieces are loaded so you can explore instantly. Remove them anytime in Privacy & Account.",
     href: "/wardrobe",
     is_read: false,

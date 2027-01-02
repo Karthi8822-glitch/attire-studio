@@ -213,7 +213,7 @@ export async function composeLocalTryOnPreview(
   ctx.font = "11px sans-serif";
   ctx.textAlign = "center";
   ctx.fillText(
-    "SIMULATED STYLE VISUALIZATION — NOT A PHYSICAL FIT GUARANTEE · ATTIRE STUDIO",
+    "SIMULATED STYLE VISUALIZATION — NOT A PHYSICAL FIT GUARANTEE · WAREROOM",
     canvas.width / 2,
     canvas.height - 9
   );

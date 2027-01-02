@@ -67,7 +67,7 @@ export default function PlannerPage() {
       toast("Schedule at least one outfit before exporting an .ics file.", "info");
       return;
     }
-    downloadTextFile("attire-studio-planner.ics", buildIcsFile(events), "text/calendar");
+    downloadTextFile("wareroom-planner.ics", buildIcsFile(events), "text/calendar");
     toast("Exported calendar file (.ics).", "success");
   }
 
@@ -223,14 +223,16 @@ export default function PlannerPage() {
           })}
         </div>
       ) : (
-        <div className="editorial-card p-5">
+        <div className="editorial-card p-4 sm:p-5">
           <h2 className="mb-4 font-serif text-3xl font-medium text-[#252A24]">{monthMeta.label}</h2>
-          <div className="grid grid-cols-7 gap-2 text-center text-[11px] font-medium text-[#666C61]">
+          <div className="overflow-x-auto -mx-2 px-2">
+          <div className="min-w-[520px]">
+          <div className="grid grid-cols-7 gap-1.5 sm:gap-2 text-center text-[11px] font-medium text-[#666C61]">
             {["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"].map((day) => (
               <div key={day} className="py-1">{day}</div>
             ))}
           </div>
-          <div className="mt-1 grid grid-cols-7 gap-2">
+          <div className="mt-1 grid grid-cols-7 gap-1.5 sm:gap-2">
             {Array.from({ length: monthMeta.leadingBlanks }).map((_, i) => (
               <div key={`b-${i}`} className="h-20 rounded-lg bg-[#F3EFE6]/40" />
             ))}
@@ -264,6 +266,8 @@ export default function PlannerPage() {
                 </div>
               );
             })}
+          </div>
+          </div>
           </div>
         </div>
       )}

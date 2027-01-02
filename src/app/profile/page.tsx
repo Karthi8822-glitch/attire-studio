@@ -1,19 +1,15 @@
 "use client";
 
 import React, { useEffect, useState } from "react";
-import { Save, MapPin, Download, Smartphone, Laptop, CheckCircle2 } from "lucide-react";
+import { Save, MapPin, CheckCircle2 } from "lucide-react";
 import { AppShell } from "@/components/app-shell";
 import { useStudio } from "@/components/providers/studio-provider";
+import { InstallAppCard } from "@/components/install-app-prompt";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { CURRENCIES, STYLE_ARCHETYPES } from "@/lib/constants";
 import type { CulturePreference, CurrencyCode } from "@/lib/types";
 import { searchCities, type CityCandidate } from "@/lib/weather";
-
-interface BeforeInstallPromptEvent extends Event {
-  prompt: () => Promise<void>;
-  userChoice: Promise<{ outcome: "accepted" | "dismissed" }>;
-}
 
 export default function ProfilePage() {
   const { state, mode, capabilities, updateProfile, refreshWeather, toast } = useStudio();
@@ -27,7 +23,6 @@ export default function ProfilePage() {
   const [reduceMotion, setReduceMotion] = useState(state.profile.reduce_motion);
 
   const [cityResults, setCityResults] = useState<CityCandidate[]>([]);
-  const [installEvent, setInstallEvent] = useState<BeforeInstallPromptEvent | null>(null);
 
   useEffect(() => {
     setName(state.profile.full_name);
@@ -39,15 +34,6 @@ export default function ProfilePage() {
     setFit(state.profile.body_fit_preference);
     setReduceMotion(state.profile.reduce_motion);
   }, [state.profile]);
-
-  useEffect(() => {
-    const handler = (e: Event) => {
-      e.preventDefault();
-      setInstallEvent(e as BeforeInstallPromptEvent);
-    };
-    window.addEventListener("beforeinstallprompt", handler);
-    return () => window.removeEventListener("beforeinstallprompt", handler);
-  }, []);
 
   async function save(e: React.FormEvent) {
     e.preventDefault();
@@ -212,34 +198,7 @@ export default function ProfilePage() {
           </div>
 
           {/* PWA Install */}
-          <div className="editorial-card p-6">
-            <h2 className="font-serif text-2xl font-medium">Install Attire Studio</h2>
-            <p className="mt-1 text-xs text-[#666C61]">
-              Add Attire Studio as a standalone app. Shared service-worker caches never store private API responses or clothing photos.
-            </p>
-            {installEvent && (
-              <Button
-                className="mt-4 w-full"
-                onClick={async () => {
-                  await installEvent.prompt();
-                  setInstallEvent(null);
-                }}
-              >
-                <Download className="h-4 w-4" />
-                Install app now
-              </Button>
-            )}
-            <div className="mt-4 space-y-2.5 text-xs text-[#4C5348]">
-              <div className="flex gap-2">
-                <Smartphone className="mt-0.5 h-4 w-4 shrink-0 text-[#374B3B]" />
-                <p><strong>iOS Safari:</strong> Tap Share → Add to Home Screen. <strong>Android Chrome:</strong> Menu → Install App.</p>
-              </div>
-              <div className="flex gap-2">
-                <Laptop className="mt-0.5 h-4 w-4 shrink-0 text-[#374B3B]" />
-                <p><strong>macOS / Windows:</strong> Click the install icon in Chrome/Edge address bar, or Safari File → Add to Dock.</p>
-              </div>
-            </div>
-          </div>
+          <InstallAppCard />
         </div>
       </div>
     </AppShell>

@@ -124,7 +124,7 @@ export default function PrivacyPage() {
             <Button
               variant="outline"
               size="sm"
-              onClick={() => exportJsonDownload("attire-studio-backup.json", state)}
+              onClick={() => exportJsonDownload("wareroom-backup.json", state)}
             >
               <Download className="h-4 w-4" />
               Export JSON backup

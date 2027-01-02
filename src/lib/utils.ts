@@ -69,7 +69,7 @@ export function buildIcsFile(events: Array<{ title: string; date: string; descri
   const lines = [
     "BEGIN:VCALENDAR",
     "VERSION:2.0",
-    "PRODID:-//Attire Studio//Outfit Planner//EN",
+    "PRODID:-//WAREROOM//Outfit Planner//EN",
     "CALSCALE:GREGORIAN",
   ];
   for (const ev of events) {
@@ -78,7 +78,7 @@ export function buildIcsFile(events: Array<{ title: string; date: string; descri
     const safeDesc = ev.description.replace(/[\r\n]/g, "\\n").replace(/[,;]/g, " ");
     lines.push(
       "BEGIN:VEVENT",
-      `UID:${uid()}@attirestudio`,
+      `UID:${uid()}@wareroom`,
       `DTSTAMP:${dt}T070000Z`,
       `DTSTART;VALUE=DATE:${dt}`,
       `SUMMARY:${safeTitle}`,

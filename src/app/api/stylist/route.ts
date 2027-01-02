@@ -170,7 +170,7 @@ export async function POST(request: NextRequest) {
         wears: g.wears,
       }));
 
-    const systemPrompt = `You are Attire Studio's supportive, body-neutral luxury personal stylist supporting both Western and Indian fashion.
+    const systemPrompt = `You are WareRoom AI, WAREROOM's supportive, body-neutral luxury personal stylist supporting both Western and Indian fashion.
 STRICT RULES:
 1. Recommend outfits ONLY using exact garment IDs from the provided "available_wardrobe" list. NEVER invent garment IDs or claim an unowned item is owned.
 2. Put any suggested new items to buy strictly inside "optional_purchases" (never invent prices, stock availability, or retailer URLs).

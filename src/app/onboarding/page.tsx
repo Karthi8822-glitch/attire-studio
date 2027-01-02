@@ -8,6 +8,8 @@ import { useStudio } from "@/components/providers/studio-provider";
 import { CURRENCIES, SEASON_PALETTES, STYLE_ARCHETYPES } from "@/lib/constants";
 import type { CulturePreference, CurrencyCode } from "@/lib/types";
 import { Button } from "@/components/ui/button";
+import { BrandLogo } from "@/components/brand-logo";
+import { BRAND } from "@/lib/brand";
 
 export default function OnboardingPage() {
   const router = useRouter();
@@ -44,11 +46,11 @@ export default function OnboardingPage() {
   }
 
   return (
-    <div className="min-h-screen bg-[#F8F5EF] px-5 py-10">
+    <div className="min-h-[100dvh] bg-[#F8F5EF] px-5 py-10">
       <div className="mx-auto max-w-2xl">
         <div className="mb-8 flex items-center justify-between">
-          <Link href="/" className="font-serif text-3xl font-semibold tracking-tight text-[#252A24]">
-            attire<span className="text-[#7E9263]">.</span>
+          <Link href="/" className="inline-flex items-center" aria-label={BRAND.name}>
+            <BrandLogo variant="horizontal" tone="light" className="h-[20px] w-auto" priority />
           </Link>
           <span className="text-xs text-[#666C61]">Step {step + 1} of 4</span>
         </div>
@@ -132,7 +134,7 @@ export default function OnboardingPage() {
                   Wardrobe mix & climate
                 </h1>
                 <p className="mt-2 text-sm text-[#666C61]">
-                  Attire Studio adapts daily recommendations to Western, Indian, or fusion wardrobes and local weather.
+                  {BRAND.name} adapts daily recommendations to Western, Indian, or fusion wardrobes and local weather.
                 </p>
               </div>
               <div className="grid grid-cols-2 gap-3">
@@ -149,7 +151,7 @@ export default function OnboardingPage() {
                   >
                     <p className="font-serif text-xl font-medium text-[#252A24]">{opt}</p>
                     <p className="mt-1 text-xs text-[#666C61]">
-                      {opt === "Balanced" && "Seamless mix of Western & Indian attire"}
+                      {opt === "Balanced" && "Seamless mix of Western & Indian looks"}
                       {opt === "Western" && "Shirts, denim, blazers, dresses, tailoring"}
                       {opt === "Indian" && "Kurtas, sarees, lehengas, ethnic essentials"}
                       {opt === "Fusion" && "Indo-western capes, Nehru jackets, modern drapes"}
@@ -281,7 +283,7 @@ export default function OnboardingPage() {
             ) : (
               <Button onClick={finish}>
                 <Check className="h-4 w-4" />
-                Enter Attire Studio
+                Enter {BRAND.name}
               </Button>
             )}
           </div>

@@ -15,6 +15,8 @@ import { useStudio } from "@/components/providers/studio-provider";
 import { GarmentVisual } from "@/components/garment-visual";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
+import { BrandLogo } from "@/components/brand-logo";
+import { BRAND } from "@/lib/brand";
 import type { RecommendedOutfitDraft, StylistMessage } from "@/lib/types";
 import { dateKey, uid } from "@/lib/utils";
 import { suggestOutfits } from "@/lib/engine";
@@ -236,7 +238,8 @@ export default function StylistPage() {
                   >
                     {msg.role === "assistant" && (
                       <div className="mb-1.5 flex items-center gap-2">
-                        <span className="text-[11px] font-semibold text-[#374B3B]">Attire Stylist</span>
+                        <BrandLogo variant="symbol" className="h-3 w-auto" />
+                        <span className="text-[11px] font-semibold text-[#374B3B]">{BRAND.aiName}</span>
                         <Badge variant={msg.mode === "gemini" || msg.mode === "openai" ? "sage" : "outline"} className="text-[10px]">
                           {msg.mode === "gemini" ? "Gemini AI" : msg.mode === "openai" ? "OpenAI" : "Local Rule Engine"}
                         </Badge>
@@ -342,16 +345,17 @@ export default function StylistPage() {
               e.preventDefault();
               ask();
             }}
-            className="mt-4 flex gap-2 border-t border-[#EAE6DC] pt-4"
+            className="mt-4 flex flex-col gap-2 border-t border-[#EAE6DC] pt-4 sm:flex-row"
           >
             <input
               value={input}
               onChange={(e) => setInput(e.target.value)}
               maxLength={600}
-              placeholder="Ask about an occasion, weather, kurta pairing, or capsule remix…"
+              enterKeyHint="send"
+              placeholder="Ask WareRoom AI about an occasion, weather, or capsule remix…"
               className="editorial-input flex-1"
             />
-            <Button type="submit" disabled={busy || !input.trim()}>
+            <Button type="submit" disabled={busy || !input.trim()} className="shrink-0">
               {busy ? "Styling…" : <><Send className="h-4 w-4" /> Send</>}
             </Button>
           </form>

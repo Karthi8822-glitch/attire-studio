@@ -7,6 +7,8 @@ import { getSupabaseBrowserClient } from "@/lib/supabase/client";
 import { useStudio } from "@/components/providers/studio-provider";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
+import { BrandLogo } from "@/components/brand-logo";
+import { BRAND } from "@/lib/brand";
 
 export default function SignupPage() {
   const router = useRouter();
@@ -49,11 +51,11 @@ export default function SignupPage() {
   }
 
   return (
-    <div className="grid min-h-screen grid-cols-1 bg-[#F8F5EF] lg:grid-cols-2">
+    <div className="grid min-h-[100dvh] grid-cols-1 bg-[#F8F5EF] lg:grid-cols-2">
       <div className="flex flex-col justify-center px-6 py-12 sm:px-12 lg:px-16">
         <div className="mx-auto w-full max-w-md">
-          <Link href="/" className="font-serif text-3xl font-semibold tracking-tight text-[#252A24]">
-            attire<span className="text-[#7E9263]">.</span>
+          <Link href="/" className="inline-flex items-center" aria-label={BRAND.name}>
+            <BrandLogo variant="horizontal" tone="light" className="h-[22px] w-auto" priority />
           </Link>
 
           <div className="mt-8">
@@ -153,7 +155,7 @@ export default function SignupPage() {
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img
             src="/images/flatlay-indian.jpg"
-            alt="Modern Indian attire flat-lay"
+            alt="Modern Indian wardrobe flat-lay"
             className="h-full w-full object-cover"
           />
         </div>

@@ -362,7 +362,7 @@ export default function WardrobePage() {
   return (
     <AppShell
       title="Digital wardrobe"
-      subtitle="Upload, auto-tag, organize Western & Indian attire, and keep every piece ready to style."
+      subtitle="Upload, auto-tag, organize Western & Indian pieces, and keep every garment ready to style."
       actions={
         <>
           <input

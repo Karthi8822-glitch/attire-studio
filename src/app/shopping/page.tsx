@@ -68,7 +68,7 @@ export default function ShoppingAssistantPage() {
       <div className="mb-6 flex items-start gap-3 rounded-2xl border border-[#DDD9CE] bg-[#FFFDF9] p-4 text-xs text-[#5D6358]">
         <Info className="mt-0.5 h-4 w-4 shrink-0 text-[#374B3B]" />
         <p>
-          Attire Studio never fabricates live store prices, stock counts, or affiliate product links.
+          WAREROOM never fabricates live store prices, stock counts, or affiliate product links.
           No external retailer feed is currently connected — save verified candidates to your Wishlist
           to check duplicate overlap against your closet first.
         </p>

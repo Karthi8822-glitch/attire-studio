@@ -19,13 +19,15 @@ import {
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
+import { BrandLogo } from "@/components/brand-logo";
+import { BRAND } from "@/lib/brand";
 
 const SHOWCASES = [
   {
     key: "western",
     label: "Everyday Western",
     title: "Quietly tailored from morning to dinner",
-    copy: "Pair crisp ivory linen, sand pleated trousers, and an unstructured olive wool blazer with espresso loafers. Attire Studio tracks wear counts and suggests effortless swaps when items are in laundry.",
+    copy: "Pair crisp ivory linen, sand pleated trousers, and an unstructured olive wool blazer with espresso loafers. WAREROOM tracks wear counts and suggests effortless swaps when items are in laundry.",
     image: "/images/flatlay-western.jpg",
     tags: ["Ivory Linen", "Sand Trousers", "Olive Blazer", "22°C Mild"],
   },
@@ -51,7 +53,7 @@ const STEPS = [
   {
     step: "01",
     title: "Digitize your closet",
-    body: "Upload photos in bulk, snap garments with your camera, clean light backgrounds locally, and let smart tagging organize Western and Indian attire.",
+    body: "Upload photos in bulk, snap garments with your camera, clean light backgrounds locally, and let smart tagging organize your Western and Indian wardrobe.",
   },
   {
     step: "02",
@@ -111,10 +113,10 @@ const FEATURES = [
 const FAQS = [
   {
     q: "Do I need to pay or connect an AI API key to start?",
-    a: "No. Attire Studio runs immediately in Local Mode with deterministic wardrobe styling, color harmony scoring, live Open-Meteo weather, analytics, and travel capsules. When a server configures Google Gemini (or OpenAI) API credentials, live conversational AI styling activates automatically.",
+    a: "No. WAREROOM runs immediately in Local Mode with deterministic wardrobe styling, color harmony scoring, live Open-Meteo weather, analytics, and travel capsules. When a server configures Google Gemini (or OpenAI) API credentials, live WareRoom AI conversational styling activates automatically.",
   },
   {
-    q: "Does Attire Studio support both Indian and Western wardrobes?",
+    q: "Does WAREROOM support both Indian and Western wardrobes?",
     a: "Yes. Categories and subcategories include everyday Western tailoring alongside Indian essentials such as kurtas, sarees, lehengas, dupattas, Nehru jackets, sherwanis, anarkalis, juttis, and Indo-western fusion edits.",
   },
   {
@@ -126,8 +128,8 @@ const FAQS = [
     a: "No. Any virtual try-on view is explicitly labeled as a generated style visualization to help you evaluate colour and silhouette pairing — never a physical sizing or fit guarantee.",
   },
   {
-    q: "Can I install Attire Studio as an app on my phone or desktop?",
-    a: "Yes. Attire Studio is a Progressive Web App (PWA) installable on iOS, Android, macOS, and Windows browsers that support home-screen or desktop installation. Private authenticated API data is never cached in shared caches.",
+    q: "Can I install WAREROOM as an app on my phone or desktop?",
+    a: "Yes. WAREROOM is a Progressive Web App (PWA) installable on iOS, Android, macOS, and Windows browsers that support home-screen or desktop installation. Private authenticated API data is never cached in shared caches.",
   },
 ];
 
@@ -137,15 +139,12 @@ export default function LandingPage() {
   const current = SHOWCASES.find((s) => s.key === activeShowcase) || SHOWCASES[0];
 
   return (
-    <div className="min-h-screen bg-[#F8F5EF] text-[#252A24]">
+    <div className="min-h-[100dvh] bg-[#F8F5EF] text-[#252A24]">
       {/* Header */}
-      <header className="sticky top-0 z-30 border-b border-[#DDD9CE]/80 bg-[#F8F5EF]/90 backdrop-blur">
-        <div className="mx-auto flex h-16 max-w-7xl items-center justify-between px-5 sm:px-8">
-          <Link href="/" className="inline-flex items-baseline gap-0.5">
-            <span className="font-serif text-[30px] font-semibold tracking-tight text-[#252A24]">
-              attire
-            </span>
-            <span className="font-serif text-[30px] font-semibold text-[#7E9263]">.</span>
+      <header className="sticky top-0 z-30 border-b border-[#DDD9CE]/80 bg-[#F8F5EF]/95 pt-safe backdrop-blur">
+        <div className="mx-auto flex h-16 max-w-7xl items-center justify-between gap-3 px-4 sm:px-8">
+          <Link href="/" className="inline-flex items-center shrink-0" aria-label={BRAND.name}>
+            <BrandLogo variant="horizontal" tone="light" className="h-[19px] sm:h-[22px] w-auto max-w-[175px] sm:max-w-none" priority />
           </Link>
 
           <nav className="hidden items-center gap-7 text-sm text-[#51574D] md:flex">
@@ -155,12 +154,12 @@ export default function LandingPage() {
             <a href="#faq" className="hover:text-[#252A24]">FAQ</a>
           </nav>
 
-          <div className="flex items-center gap-2.5">
-            <Button variant="ghost" size="sm" asChild>
+          <div className="flex items-center gap-2 shrink-0">
+            <Button variant="ghost" size="sm" asChild className="px-2.5 sm:px-3">
               <Link href="/login">Sign in</Link>
             </Button>
-            <Button size="sm" asChild>
-              <Link href="/dashboard">Open Studio</Link>
+            <Button size="sm" asChild className="px-3 sm:px-4">
+              <Link href="/dashboard">Open</Link>
             </Button>
           </div>
         </div>
@@ -177,15 +176,15 @@ export default function LandingPage() {
           className="lg:col-span-6"
         >
           <Badge variant="sage" className="mb-5 px-3 py-1 text-xs">
-            Digital wardrobe & personal styling atelier
+            {BRAND.tagline}
           </Badge>
-          <h1 className="font-serif text-[48px] font-medium leading-[1.03] tracking-tight text-[#252A24] sm:text-[62px] lg:text-[68px]">
+          <h1 className="font-serif text-[42px] font-medium leading-[1.03] tracking-tight text-[#252A24] sm:text-[62px] lg:text-[68px]">
             Wear more of what you already own.
           </h1>
           <p className="mt-5 max-w-xl text-base leading-relaxed text-[#5D6358] sm:text-lg">
-            Attire Studio brings calm, editorial organization to your Western and Indian wardrobe —
-            pairing weather-aware styling, colour analysis, travel capsules, and honest closet
-            analytics inside one private space.
+            {BRAND.name} brings calm, editorial organization to your Western and Indian wardrobe —
+            pairing weather-aware {BRAND.aiName} styling, colour analysis, travel capsules, and honest
+            closet analytics inside one private space.
           </p>
 
           <div className="mt-8 flex flex-wrap items-center gap-3">
@@ -299,7 +298,7 @@ export default function LandingPage() {
       <section id="how-it-works" className="mx-auto max-w-7xl px-5 py-20 sm:px-8">
         <div className="max-w-2xl">
           <h2 className="font-serif text-[36px] font-medium leading-tight text-[#252A24] sm:text-[44px]">
-            How Attire Studio works
+            How {BRAND.name} works
           </h2>
           <p className="mt-2 text-sm text-[#666C61]">
             From snapping a single shirt to planning an entire wedding week or international trip.
@@ -379,11 +378,12 @@ export default function LandingPage() {
       <section className="mx-auto max-w-7xl px-5 pb-20 sm:px-8">
         <div className="flex flex-col items-start justify-between gap-8 rounded-[22px] border border-[#374B3B] bg-[#374B3B] p-8 text-[#FFFDF9] sm:p-12 lg:flex-row lg:items-center">
           <div className="max-w-xl">
-            <h2 className="font-serif text-[36px] font-medium leading-tight sm:text-[44px]">
+            <BrandLogo variant="horizontal" tone="dark" className="mb-5 h-[22px] w-auto" />
+            <h2 className="font-serif text-[34px] font-medium leading-tight sm:text-[44px]">
               Begin your digital wardrobe today.
             </h2>
             <p className="mt-3 text-sm leading-relaxed text-[#DFEBC3]">
-              Start immediately in your browser or install Attire Studio to your phone and laptop.
+              Start immediately in your browser or install {BRAND.name} to your phone and laptop.
               Connect your Supabase account whenever you want private multi-device cloud sync.
             </p>
           </div>
@@ -412,8 +412,8 @@ export default function LandingPage() {
       <footer className="border-t border-[#DDD9CE] bg-[#FFFDF9] py-10">
         <div className="mx-auto flex max-w-7xl flex-col justify-between gap-6 px-5 text-xs text-[#666C61] sm:flex-row sm:items-center sm:px-8">
           <div>
-            <span className="font-serif text-xl font-semibold text-[#252A24]">attire.</span>
-            <p className="mt-1">Original digital wardrobe & AI personal styling studio.</p>
+            <BrandLogo variant="horizontal" tone="light" className="h-[19px] w-auto" />
+            <p className="mt-2">{BRAND.tagline} AI personal stylist & digital wardrobe.</p>
           </div>
           <div className="flex flex-wrap gap-5">
             <Link href="/dashboard" className="hover:text-[#252A24]">Dashboard</Link>

@@ -24,8 +24,12 @@ import {
   Menu,
   X,
   CloudSun,
+  Download,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { BRAND } from "@/lib/brand";
+import { BrandLogo } from "@/components/brand-logo";
+import { useInstallPrompt } from "@/components/install-app-prompt";
 import { useStudio } from "@/components/providers/studio-provider";
 import { Badge } from "@/components/ui/badge";
 
@@ -91,20 +95,18 @@ export function AppShell({
   const pathname = usePathname();
   const [drawerOpen, setDrawerOpen] = useState(false);
   const { state, mode, capabilities, weatherBusy, refreshWeather } = useStudio();
+  const { canPrompt, installed, triggerInstall } = useInstallPrompt();
 
   const unreadCount = state.notifications.filter((n) => !n.is_read).length;
 
   const navContent = (
     <div className="flex h-full flex-col">
       <div className="px-5 pt-6 pb-5">
-        <Link href="/" className="group inline-flex items-baseline gap-0.5">
-          <span className="font-serif text-[34px] font-semibold leading-none tracking-tight text-[#252A24]">
-            attire
-          </span>
-          <span className="font-serif text-[34px] font-semibold leading-none text-[#7E9263]">.</span>
+        <Link href="/" className="group inline-flex items-center" aria-label={BRAND.name}>
+          <BrandLogo variant="horizontal" tone="light" className="h-[22px] w-auto" priority />
         </Link>
-        <p className="mt-1 text-[10px] tracking-[0.2em] text-[#666C61] uppercase">
-          Personal Style Studio
+        <p className="mt-2 text-[10px] tracking-[0.16em] text-[#666C61] uppercase">
+          {BRAND.tagline}
         </p>
       </div>
 
@@ -147,7 +149,20 @@ export function AppShell({
         ))}
       </nav>
 
-      <div className="border-t border-[#E6E2D8] p-4">
+      <div className="border-t border-[#E6E2D8] p-4 space-y-2.5">
+        {!installed && canPrompt && (
+          <button
+            type="button"
+            onClick={() => {
+              triggerInstall();
+              setDrawerOpen(false);
+            }}
+            className="flex w-full items-center justify-center gap-2 rounded-lg bg-[#374B3B] px-3 py-2 text-xs font-medium text-[#FFFDF9] hover:bg-[#2d3e30] cursor-pointer"
+          >
+            <Download className="h-3.5 w-3.5" />
+            Install {BRAND.name}
+          </button>
+        )}
         <Link
           href="/profile"
           onClick={() => setDrawerOpen(false)}
@@ -170,7 +185,7 @@ export function AppShell({
   );
 
   return (
-    <div className="min-h-screen bg-[#F8F5EF] text-[#252A24]">
+    <div className="min-h-[100dvh] bg-[#F8F5EF] text-[#252A24]">
       {/* Desktop Sidebar */}
       <aside className="fixed inset-y-0 left-0 z-30 hidden w-[248px] border-r border-[#DDD9CE] bg-[#FFFDF9] lg:block">
         {navContent}
@@ -183,12 +198,12 @@ export function AppShell({
             className="absolute inset-0 bg-[#252A24]/40 backdrop-blur-[2px]"
             onClick={() => setDrawerOpen(false)}
           />
-          <aside className="relative h-full w-[272px] max-w-[82vw] border-r border-[#DDD9CE] bg-[#FFFDF9] shadow-xl">
+          <aside className="relative h-full w-[280px] max-w-[85vw] border-r border-[#DDD9CE] bg-[#FFFDF9] pt-safe pb-safe shadow-xl">
             <button
               type="button"
               onClick={() => setDrawerOpen(false)}
               aria-label="Close navigation menu"
-              className="absolute right-3 top-5 rounded-lg p-1.5 text-[#666C61] hover:bg-[#EAE7DC]"
+              className="absolute right-3 top-5 rounded-lg p-2 text-[#666C61] hover:bg-[#EAE7DC]"
             >
               <X className="h-5 w-5" />
             </button>
@@ -198,32 +213,32 @@ export function AppShell({
       )}
 
       {/* Mobile Top Header */}
-      <header className="sticky top-0 z-20 flex h-14 items-center justify-between border-b border-[#DDD9CE] bg-[#FFFDF9]/95 px-4 backdrop-blur lg:hidden">
-        <div className="flex items-center gap-2.5">
+      <header className="sticky top-0 z-20 flex min-h-14 items-center justify-between border-b border-[#DDD9CE] bg-[#FFFDF9]/95 px-4 pt-safe backdrop-blur lg:hidden">
+        <div className="flex items-center gap-2.5 min-w-0">
           <button
             type="button"
             onClick={() => setDrawerOpen(true)}
             aria-label="Open menu"
-            className="rounded-lg p-1.5 text-[#374B3B] hover:bg-[#F0ECE2]"
+            className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg text-[#374B3B] hover:bg-[#F0ECE2]"
           >
             <Menu className="h-5 w-5" />
           </button>
-          <Link href="/dashboard" className="font-serif text-2xl font-semibold tracking-tight text-[#252A24]">
-            attire<span className="text-[#7E9263]">.</span>
+          <Link href="/dashboard" className="inline-flex items-center min-w-0" aria-label={BRAND.name}>
+            <BrandLogo variant="horizontal" tone="light" className="h-[18px] w-auto max-w-[168px]" priority />
           </Link>
         </div>
-        <div className="flex items-center gap-2">
+        <div className="flex items-center gap-1.5 shrink-0">
           <Badge variant={capabilities.openaiConfigured ? "sage" : "outline"} className="text-[10px]">
             {capabilities.openaiConfigured ? "AI Live" : "Local"}
           </Badge>
           <Link
             href="/notifications"
             aria-label="Notifications"
-            className="relative rounded-lg p-1.5 text-[#51574D] hover:bg-[#F0ECE2]"
+            className="relative flex h-9 w-9 items-center justify-center rounded-lg text-[#51574D] hover:bg-[#F0ECE2]"
           >
             <Bell className="h-4 w-4" />
             {unreadCount > 0 && (
-              <span className="absolute right-1 top-1 h-2 w-2 rounded-full bg-[#374B3B]" />
+              <span className="absolute right-1.5 top-1.5 h-2 w-2 rounded-full bg-[#374B3B]" />
             )}
           </Link>
         </div>
@@ -259,18 +274,18 @@ export function AppShell({
             </Badge>
             <Badge variant={capabilities.openaiConfigured ? "forest" : "sand"}>
               {capabilities.aiProvider === "gemini"
-                ? "Gemini AI Connected"
+                ? `${BRAND.aiName} Connected`
                 : capabilities.openaiConfigured
-                ? "OpenAI Connected"
+                ? `${BRAND.aiName} Connected`
                 : "Local Stylist Engine"}
             </Badge>
           </div>
         </div>
 
-        <main className="mx-auto max-w-[1380px] px-4 pb-24 pt-6 sm:px-6 lg:px-8 lg:pb-12 lg:pt-8">
+        <main className="mx-auto max-w-[1440px] px-4 pb-28 pt-5 sm:px-6 lg:px-8 lg:pb-12 lg:pt-8">
           <header className="mb-7 flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
             <div className="min-w-0">
-              <h1 className="font-serif text-[34px] font-medium leading-[1.08] tracking-tight text-[#252A24] sm:text-[42px]">
+              <h1 className="font-serif text-[32px] font-medium leading-[1.08] tracking-tight text-[#252A24] sm:text-[42px]">
                 {title}
               </h1>
               {subtitle && (
@@ -283,13 +298,16 @@ export function AppShell({
           {children}
 
           <footer className="mt-14 border-t border-[#E6E2D8] pt-6 text-[11px] text-[#7A8075]">
-            <div className="flex flex-col justify-between gap-2 sm:flex-row sm:items-center">
-              <span>Attire Studio © 2027 · Thoughtful dressing, built privately.</span>
+            <div className="flex flex-col justify-between gap-3 sm:flex-row sm:items-center">
+              <div className="flex items-center gap-2.5">
+                <BrandLogo variant="symbol" className="h-3.5 w-auto" />
+                <span>{BRAND.name} © {BRAND.copyrightYear} · {BRAND.tagline}</span>
+              </div>
               <span>
                 {capabilities.aiProvider === "gemini"
-                  ? "Live Gemini AI stylist enabled server-side."
+                  ? `Live ${BRAND.aiName} (Gemini) enabled server-side.`
                   : capabilities.openaiConfigured
-                  ? "Live OpenAI stylist enabled server-side."
+                  ? `Live ${BRAND.aiName} (OpenAI) enabled server-side.`
                   : "Running deterministic local rules where AI keys are unconfigured."}
               </span>
             </div>
