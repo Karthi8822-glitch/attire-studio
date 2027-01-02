@@ -1,7 +1,12 @@
 import { NextResponse, type NextRequest } from "next/server";
-import { buildDailyOutfitNotification, shouldSendDailyNotification, type NotificationPreferences } from "@/lib/notifications-engine";
+import * as webPush from "web-push";
+import {
+  buildDailyOutfitNotification,
+  shouldSendDailyNotification,
+  type NotificationPreferences,
+} from "@/lib/notifications-engine";
 import { getSupabaseAdminClient } from "@/lib/supabase/admin";
-import { isCronConfigured, isSupabaseConfigured } from "@/lib/supabase/env";
+import { isCronConfigured, isPushConfigured, isSupabaseConfigured } from "@/lib/supabase/env";
 import type { CulturePreference, Garment, PlannedOutfit } from "@/lib/types";
 
 export async function GET(request: NextRequest) {
@@ -12,8 +17,41 @@ export async function POST(request: NextRequest) {
   return handleCron(request);
 }
 
+async function sendWebPushWithRetry(
+  sub: { id: string; endpoint: string; p256dh: string; auth_secret: string },
+  payload: string
+): Promise<{ delivered: boolean; expired: boolean }> {
+  const maxAttempts = 2;
+  for (let attempt = 0; attempt < maxAttempts; attempt++) {
+    try {
+      await webPush.sendNotification(
+        {
+          endpoint: sub.endpoint,
+          keys: {
+            p256dh: sub.p256dh,
+            auth: sub.auth_secret,
+          },
+        },
+        payload,
+        { TTL: 3600 }
+      );
+      return { delivered: true, expired: false };
+    } catch (err) {
+      const status = (err as { statusCode?: number }).statusCode;
+      if (status === 404 || status === 410) {
+        return { delivered: false, expired: true };
+      }
+      if (attempt < maxAttempts - 1 && (status === 429 || (status && status >= 500))) {
+        await new Promise((r) => setTimeout(r, 400));
+        continue;
+      }
+      return { delivered: false, expired: false };
+    }
+  }
+  return { delivered: false, expired: false };
+}
+
 async function handleCron(request: NextRequest) {
-  // Strictly authenticate cron invocations
   if (!isCronConfigured()) {
     return NextResponse.json(
       {
@@ -42,10 +80,26 @@ async function handleCron(request: NextRequest) {
     );
   }
 
+  const pushReady = isPushConfigured();
+  if (pushReady) {
+    const subject =
+      process.env.VAPID_SUBJECT?.trim() ||
+      process.env.NEXT_PUBLIC_APP_URL?.trim() ||
+      "https://wareroom.vercel.app";
+    webPush.setVapidDetails(
+      subject,
+      process.env.NEXT_PUBLIC_VAPID_PUBLIC_KEY!.trim(),
+      process.env.VAPID_PRIVATE_KEY!.trim()
+    );
+  }
+
   const now = new Date();
   let processed = 0;
   let generated = 0;
   let skipped = 0;
+  let pushSent = 0;
+  let pushFailed = 0;
+  let expiredRemoved = 0;
 
   try {
     const { data: prefsRows, error } = await admin
@@ -63,7 +117,9 @@ async function handleCron(request: NextRequest) {
         enabled: Boolean(row.enabled),
         reminder_time: String(row.reminder_time || "08:00"),
         timezone: String(row.timezone || "Asia/Kolkata"),
-        preferred_days: Array.isArray(row.preferred_days) ? (row.preferred_days as number[]) : [1, 2, 3, 4, 5],
+        preferred_days: Array.isArray(row.preferred_days)
+          ? (row.preferred_days as number[])
+          : [1, 2, 3, 4, 5],
         default_occasion: String(row.default_occasion || "Everyday"),
         use_weather: Boolean(row.use_weather),
         use_calendar_events: Boolean(row.use_calendar_events),
@@ -80,7 +136,11 @@ async function handleCron(request: NextRequest) {
       const userId = String(row.user_id);
       const [{ data: garmentsData }, { data: profileData }, { data: planData }] = await Promise.all([
         admin.from("garments").select("*").eq("user_id", userId),
-        admin.from("profiles").select("culture_preference,color_season").eq("id", userId).maybeSingle(),
+        admin
+          .from("profiles")
+          .select("culture_preference,color_season")
+          .eq("id", userId)
+          .maybeSingle(),
         admin
           .from("planned_outfits")
           .select("*")
@@ -115,6 +175,37 @@ async function handleCron(request: NextRequest) {
         is_read: false,
       });
 
+      // Deliver privacy-safe Web Push if configured and user opted into push
+      if (pushReady && prefs.push_enabled) {
+        const { data: subs } = await admin
+          .from("push_subscriptions")
+          .select("id,endpoint,p256dh,auth_secret")
+          .eq("user_id", userId);
+
+        const pushPayload = JSON.stringify({
+          title: notif.title,
+          body: "Your daily outfit edit is ready in WAREROOM.",
+          href: notif.href,
+        });
+
+        for (const sub of (subs || []) as Array<{
+          id: string;
+          endpoint: string;
+          p256dh: string;
+          auth_secret: string;
+        }>) {
+          const result = await sendWebPushWithRetry(sub, pushPayload);
+          if (result.delivered) {
+            pushSent++;
+          } else if (result.expired) {
+            await admin.from("push_subscriptions").delete().eq("id", sub.id);
+            expiredRemoved++;
+          } else {
+            pushFailed++;
+          }
+        }
+      }
+
       await admin
         .from("notification_preferences")
         .update({ last_sent_key: check.dedupKey })
@@ -129,7 +220,10 @@ async function handleCron(request: NextRequest) {
       processed,
       generated,
       skipped,
-      pushDeliveryNote: "In-app notifications created. Web Push requires VAPID keys configured on the server.",
+      pushConfigured: pushReady,
+      pushSent,
+      pushFailed,
+      expiredRemoved,
     });
   } catch (err) {
     return NextResponse.json(

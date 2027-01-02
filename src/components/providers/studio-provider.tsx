@@ -606,7 +606,7 @@ export function StudioProvider({ children }: { children: React.ReactNode }) {
   }, [mode, authUser, updateStateLocal, toast]);
 
   const updateGarment = useCallback(async (id: string, patch: Partial<Garment>) => {
-    let nextPatch = { ...patch };
+    const nextPatch = { ...patch };
     if (mode === "supabase" && authUser) {
       const supabase = getSupabaseBrowserClient();
       if (supabase) {

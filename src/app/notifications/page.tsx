@@ -16,6 +16,18 @@ import {
 } from "@/lib/notifications-engine";
 import { dateKey, formatShortDate } from "@/lib/utils";
 
+function urlBase64ToUint8Array(base64String: string): ArrayBuffer {
+  const padding = "=".repeat((4 - (base64String.length % 4)) % 4);
+  const base64 = (base64String + padding).replace(/-/g, "+").replace(/_/g, "/");
+  const rawData = window.atob(base64);
+  const buffer = new ArrayBuffer(rawData.length);
+  const view = new Uint8Array(buffer);
+  for (let i = 0; i < rawData.length; ++i) {
+    view[i] = rawData.charCodeAt(i);
+  }
+  return buffer;
+}
+
 const PREFS_STORAGE_KEY = "wareroom-notification-prefs-v1";
 const DAY_LABELS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
 const TIMEZONES = ["Asia/Kolkata", "UTC", "Europe/London", "America/New_York", "America/Los_Angeles", "Asia/Singapore", "Asia/Dubai"];
@@ -98,7 +110,9 @@ export default function NotificationsPage() {
       const reg = await navigator.serviceWorker.ready;
       const sub = await reg.pushManager.subscribe({
         userVisibleOnly: true,
-        applicationServerKey: capabilities.vapidPublicKey || undefined,
+        applicationServerKey: capabilities.vapidPublicKey
+          ? urlBase64ToUint8Array(capabilities.vapidPublicKey)
+          : undefined,
       });
       const res = await fetch("/api/push/subscribe", {
         method: "POST",
@@ -110,6 +124,25 @@ export default function NotificationsPage() {
       toast("Web Push subscription saved.", "success");
     } catch {
       toast("Could not activate Web Push on this device.", "error");
+    }
+  }
+
+  async function unsubscribePush() {
+    try {
+      const reg = await navigator.serviceWorker.ready;
+      const sub = await reg.pushManager.getSubscription();
+      if (sub) {
+        await fetch("/api/push/subscribe", {
+          method: "DELETE",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ endpoint: sub.endpoint }),
+        }).catch(() => {});
+        await sub.unsubscribe().catch(() => {});
+      }
+      setPrefs((p) => ({ ...p, push_enabled: false }));
+      toast("Unsubscribed from browser push notifications.", "info");
+    } catch {
+      toast("Could not unsubscribe right now.", "error");
     }
   }
 
@@ -168,8 +201,10 @@ export default function NotificationsPage() {
             <h2 className="flex items-center gap-2 font-serif text-2xl font-medium">
               <Clock className="h-4 w-4 text-[#374B3B]" /> Daily reminders
             </h2>
-            <label className="flex items-center gap-2 text-xs font-medium cursor-pointer">
+            <label htmlFor="notif-enabled" className="flex items-center gap-2 text-xs font-medium cursor-pointer">
               <input
+                id="notif-enabled"
+                name="notif-enabled"
                 type="checkbox"
                 checked={prefs.enabled}
                 onChange={(e) => setPrefs((p) => ({ ...p, enabled: e.target.checked }))}
@@ -181,8 +216,10 @@ export default function NotificationsPage() {
 
           <div className="grid grid-cols-2 gap-3">
             <div>
-              <label className="mb-1 block text-xs font-medium">Preferred time</label>
+              <label htmlFor="notif-time" className="mb-1 block text-xs font-medium">Preferred time</label>
               <input
+                id="notif-time"
+                name="notif-time"
                 type="time"
                 value={prefs.reminder_time}
                 onChange={(e) => setPrefs((p) => ({ ...p, reminder_time: e.target.value }))}
@@ -190,8 +227,10 @@ export default function NotificationsPage() {
               />
             </div>
             <div>
-              <label className="mb-1 block text-xs font-medium">Time zone</label>
+              <label htmlFor="notif-timezone" className="mb-1 block text-xs font-medium">Time zone</label>
               <select
+                id="notif-timezone"
+                name="notif-timezone"
                 value={prefs.timezone}
                 onChange={(e) => setPrefs((p) => ({ ...p, timezone: e.target.value }))}
                 className="editorial-input"
@@ -202,8 +241,10 @@ export default function NotificationsPage() {
           </div>
 
           <div>
-            <label className="mb-1 block text-xs font-medium">Default occasion</label>
+            <label htmlFor="notif-occasion" className="mb-1 block text-xs font-medium">Default occasion</label>
             <select
+              id="notif-occasion"
+              name="notif-occasion"
               value={prefs.default_occasion}
               onChange={(e) => setPrefs((p) => ({ ...p, default_occasion: e.target.value }))}
               className="editorial-input"
@@ -236,8 +277,10 @@ export default function NotificationsPage() {
           </div>
 
           <div className="space-y-2 text-xs text-[#4C5348]">
-            <label className="flex items-center gap-2 cursor-pointer">
+            <label htmlFor="notif-weather" className="flex items-center gap-2 cursor-pointer">
               <input
+                id="notif-weather"
+                name="notif-weather"
                 type="checkbox"
                 checked={prefs.use_weather}
                 onChange={(e) => setPrefs((p) => ({ ...p, use_weather: e.target.checked }))}
@@ -245,8 +288,10 @@ export default function NotificationsPage() {
               />
               Factor in local weather forecast
             </label>
-            <label className="flex items-center gap-2 cursor-pointer">
+            <label htmlFor="notif-calendar" className="flex items-center gap-2 cursor-pointer">
               <input
+                id="notif-calendar"
+                name="notif-calendar"
                 type="checkbox"
                 checked={prefs.use_calendar_events}
                 onChange={(e) => setPrefs((p) => ({ ...p, use_calendar_events: e.target.checked }))}
@@ -279,9 +324,16 @@ export default function NotificationsPage() {
                 iPhone &amp; iPad require installing WAREROOM to your Home Screen (Share → Add to Home Screen) before iOS enables Web Push.
               </p>
             )}
-            <Button size="sm" variant="outline" className="w-full text-[11px]" onClick={requestPushPermission}>
-              Enable browser push permission
-            </Button>
+            <div className="flex gap-2">
+              <Button size="sm" variant="outline" className="flex-1 text-[11px]" onClick={requestPushPermission}>
+                Enable push
+              </Button>
+              {prefs.push_enabled && (
+                <Button size="sm" variant="ghost" className="text-[11px]" onClick={unsubscribePush}>
+                  Unsubscribe
+                </Button>
+              )}
+            </div>
             <p className="flex items-start gap-1.5 text-[10px] text-[#666C61]">
               <Info className="mt-0.5 h-3 w-3 shrink-0" />
               Vercel Hobby cron runs once daily (<code className="rounded bg-[#EAE6DC] px-1">0 3 * * *</code> UTC) with scheduling jitter — exact-minute delivery is not guaranteed on free tiers. Sensitive personal info is excluded from notification previews.

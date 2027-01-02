@@ -110,10 +110,19 @@ test("cron route strictly verifies CRON_SECRET and never fakes push delivery", (
   assert.ok(src.includes('.eq("enabled", true)'));
 });
 
-test("push subscribe route honestly returns 503 when VAPID keys are missing", () => {
+test("push subscribe route supports unsubscribe and returns 503 without VAPID keys", () => {
   const src = readFileSync("src/app/api/push/subscribe/route.ts", "utf8");
   assert.ok(src.includes("isPushConfigured()"));
   assert.ok(src.includes("status: 503"));
+  assert.ok(src.includes("export async function DELETE"));
+  assert.ok(src.includes("isAllowedPushEndpoint"));
+});
+
+test("cron route uses web-push with retry and cleans up expired subscriptions", () => {
+  const src = readFileSync("src/app/api/cron/daily-outfits/route.ts", "utf8");
+  assert.ok(src.includes("webPush.sendNotification"));
+  assert.ok(src.includes("410"));
+  assert.ok(src.includes("expiredRemoved"));
 });
 
 test("gemini server wrapper keeps retry, timeout, and honest fallback", () => {

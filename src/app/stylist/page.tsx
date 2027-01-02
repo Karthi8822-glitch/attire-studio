@@ -361,6 +361,9 @@ export default function StylistPage() {
             className="mt-4 flex flex-col gap-2 border-t border-[#EAE6DC] pt-4 sm:flex-row"
           >
             <input
+              id="stylist-prompt"
+              name="stylist-prompt"
+              aria-label="Ask WareRoom AI"
               value={input}
               onChange={(e) => setInput(e.target.value)}
               maxLength={600}

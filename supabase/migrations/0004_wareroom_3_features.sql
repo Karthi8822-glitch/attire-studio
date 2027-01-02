@@ -13,7 +13,7 @@ create table if not exists public.body_profiles (
   waist numeric(6,2) check (waist is null or (waist > 0 and waist < 250)),
   hip numeric(6,2) check (hip is null or (hip > 0 and hip < 250)),
   inseam numeric(6,2) check (inseam is null or (inseam > 0 and inseam < 160)),
-  preferred_size text not null default '',
+  preferred_size text not null default '' check (char_length(preferred_size) <= 40),
   preferred_fit text not null default 'Relaxed',
   favourite_colors text[] not null default '{}',
   preferred_cuts text[] not null default '{}',
@@ -87,7 +87,7 @@ create table if not exists public.notification_preferences (
   enabled boolean not null default false,
   reminder_time text not null default '08:00' check (reminder_time ~ '^\d{2}:\d{2}$'),
   timezone text not null default 'Asia/Kolkata',
-  preferred_days integer[] not null default array[1,2,3,4,5],
+  preferred_days integer[] not null default array[1,2,3,4,5] check (array_length(preferred_days, 1) is null or preferred_days <@ array[0,1,2,3,4,5,6]),
   default_occasion text not null default 'Everyday',
   use_weather boolean not null default true,
   use_calendar_events boolean not null default true,
@@ -111,11 +111,12 @@ create policy "notification_preferences_all_own" on public.notification_preferen
 create table if not exists public.push_subscriptions (
   id uuid primary key default gen_random_uuid(),
   user_id uuid not null references auth.users(id) on delete cascade,
-  endpoint text not null unique,
+  endpoint text not null,
   p256dh text not null,
   auth_secret text not null,
   user_agent text not null default '',
-  created_at timestamptz not null default now()
+  created_at timestamptz not null default now(),
+  unique (user_id, endpoint)
 );
 
 create index if not exists idx_push_subscriptions_user on public.push_subscriptions(user_id);
@@ -172,6 +173,17 @@ create policy "try_on_private_select_own" on storage.objects for select
 
 drop policy if exists "try_on_private_insert_own" on storage.objects;
 create policy "try_on_private_insert_own" on storage.objects for insert
+  with check (
+    bucket_id = 'try-on-private'
+    and (storage.foldername(name))[1] = auth.uid()::text
+  );
+
+drop policy if exists "try_on_private_update_own" on storage.objects;
+create policy "try_on_private_update_own" on storage.objects for update
+  using (
+    bucket_id = 'try-on-private'
+    and (storage.foldername(name))[1] = auth.uid()::text
+  )
   with check (
     bucket_id = 'try-on-private'
     and (storage.foldername(name))[1] = auth.uid()::text

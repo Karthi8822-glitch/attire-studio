@@ -519,6 +519,8 @@ export default function WardrobePage() {
         <div className="relative lg:col-span-2">
           <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[#8D9288]" />
           <input
+            id="wardrobe-search"
+            name="wardrobe-search"
             value={query}
             onChange={(e) => setQuery(e.target.value)}
             placeholder="Search name, fabric, brand, occasion…"
@@ -526,19 +528,19 @@ export default function WardrobePage() {
             aria-label="Search wardrobe"
           />
         </div>
-        <select value={catFilter} onChange={(e) => setCatFilter(e.target.value)} className="editorial-input" aria-label="Filter category">
+        <select id="wardrobe-cat-filter" name="wardrobe-cat-filter" value={catFilter} onChange={(e) => setCatFilter(e.target.value)} className="editorial-input" aria-label="Filter category">
           <option value="All">All categories</option>
           {GARMENT_CATEGORIES.map((c) => <option key={c}>{c}</option>)}
         </select>
-        <select value={cultureFilter} onChange={(e) => setCultureFilter(e.target.value)} className="editorial-input" aria-label="Filter culture">
+        <select id="wardrobe-culture-filter" name="wardrobe-culture-filter" value={cultureFilter} onChange={(e) => setCultureFilter(e.target.value)} className="editorial-input" aria-label="Filter culture">
           <option value="All">Western & Indian</option>
           {CULTURES.map((c) => <option key={c}>{c}</option>)}
         </select>
-        <select value={colorFilter} onChange={(e) => setColorFilter(e.target.value)} className="editorial-input" aria-label="Filter color">
+        <select id="wardrobe-color-filter" name="wardrobe-color-filter" value={colorFilter} onChange={(e) => setColorFilter(e.target.value)} className="editorial-input" aria-label="Filter color">
           <option value="All">All colours</option>
           {COLOR_NAMES.map((c) => <option key={c}>{c}</option>)}
         </select>
-        <select value={statusFilter} onChange={(e) => setStatusFilter(e.target.value)} className="editorial-input" aria-label="Filter status">
+        <select id="wardrobe-status-filter" name="wardrobe-status-filter" value={statusFilter} onChange={(e) => setStatusFilter(e.target.value)} className="editorial-input" aria-label="Filter status">
           <option value="All">All status</option>
           <option value="Available">Available</option>
           <option value="Laundry">In laundry</option>
@@ -718,8 +720,10 @@ export default function WardrobePage() {
 
               {/* Background Removal Controls */}
               <div className="space-y-1.5 rounded-lg border border-[#EAE6DC] bg-[#F8F5EF] p-2 text-[10px]">
-                <label className="flex items-center gap-1.5 text-[#3D4339] cursor-pointer">
+                <label htmlFor="garment-auto-bg" className="flex items-center gap-1.5 text-[#3D4339] cursor-pointer">
                   <input
+                    id="garment-auto-bg"
+                    name="garment-auto-bg"
                     type="checkbox"
                     checked={autoCleanBg}
                     onChange={(e) => setAutoCleanBg(e.target.checked)}
@@ -741,9 +745,11 @@ export default function WardrobePage() {
                     </button>
                   ))}
                 </div>
-                <label className="block text-[#666C61]">
+                <label htmlFor="garment-bg-tol" className="block text-[#666C61]">
                   Edge tolerance ({bgTolerance})
                   <input
+                    id="garment-bg-tol"
+                    name="garment-bg-tol"
                     type="range"
                     min={18}
                     max={85}
@@ -754,6 +760,8 @@ export default function WardrobePage() {
                 </label>
                 <div className="flex items-center justify-between gap-1">
                   <select
+                    id="garment-bg-format"
+                    name="garment-bg-format"
                     value={bgFormat}
                     onChange={(e) => setBgFormat(e.target.value as ExportImageFormat)}
                     className="rounded border border-[#DDD9CE] bg-[#FFFDF9] px-1 py-0.5 text-[10px]"
@@ -788,8 +796,10 @@ export default function WardrobePage() {
 
             <div className="grid flex-1 grid-cols-1 gap-3 sm:grid-cols-2">
               <div className="sm:col-span-2">
-                <label className="mb-1 block text-xs font-medium">Name *</label>
+                <label htmlFor="garment-name" className="mb-1 block text-xs font-medium">Name *</label>
                 <input
+                  id="garment-name"
+                  name="garment-name"
                   required
                   maxLength={120}
                   value={draft.name}
@@ -800,8 +810,10 @@ export default function WardrobePage() {
               </div>
 
               <div>
-                <label className="mb-1 block text-xs font-medium">Category</label>
+                <label htmlFor="garment-category" className="mb-1 block text-xs font-medium">Category</label>
                 <select
+                  id="garment-category"
+                  name="garment-category"
                   value={draft.category}
                   onChange={(e) => setDraft((d) => ({ ...d, category: e.target.value as GarmentCategory }))}
                   className="editorial-input"
@@ -811,8 +823,10 @@ export default function WardrobePage() {
               </div>
 
               <div>
-                <label className="mb-1 block text-xs font-medium">Style tradition</label>
+                <label htmlFor="garment-culture" className="mb-1 block text-xs font-medium">Style tradition</label>
                 <select
+                  id="garment-culture"
+                  name="garment-culture"
                   value={draft.culture}
                   onChange={(e) => setDraft((d) => ({ ...d, culture: e.target.value as CultureStyle }))}
                   className="editorial-input"
@@ -822,8 +836,10 @@ export default function WardrobePage() {
               </div>
 
               <div>
-                <label className="mb-1 block text-xs font-medium">Type / Subcategory</label>
+                <label htmlFor="garment-subcategory" className="mb-1 block text-xs font-medium">Type / Subcategory</label>
                 <select
+                  id="garment-subcategory"
+                  name="garment-subcategory"
                   value={draft.subcategory}
                   onChange={(e) => setDraft((d) => ({ ...d, subcategory: e.target.value }))}
                   className="editorial-input"
@@ -834,8 +850,10 @@ export default function WardrobePage() {
               </div>
 
               <div>
-                <label className="mb-1 block text-xs font-medium">Colour</label>
+                <label htmlFor="garment-color" className="mb-1 block text-xs font-medium">Colour</label>
                 <select
+                  id="garment-color"
+                  name="garment-color"
                   value={draft.color}
                   onChange={(e) => setDraft((d) => ({ ...d, color: e.target.value }))}
                   className="editorial-input"
@@ -845,8 +863,10 @@ export default function WardrobePage() {
               </div>
 
               <div>
-                <label className="mb-1 block text-xs font-medium">Pattern</label>
+                <label htmlFor="garment-pattern" className="mb-1 block text-xs font-medium">Pattern</label>
                 <select
+                  id="garment-pattern"
+                  name="garment-pattern"
                   value={draft.pattern}
                   onChange={(e) => setDraft((d) => ({ ...d, pattern: e.target.value }))}
                   className="editorial-input"
@@ -856,8 +876,10 @@ export default function WardrobePage() {
               </div>
 
               <div>
-                <label className="mb-1 block text-xs font-medium">Material</label>
+                <label htmlFor="garment-material" className="mb-1 block text-xs font-medium">Material</label>
                 <select
+                  id="garment-material"
+                  name="garment-material"
                   value={draft.material}
                   onChange={(e) => setDraft((d) => ({ ...d, material: e.target.value }))}
                   className="editorial-input"
@@ -867,8 +889,10 @@ export default function WardrobePage() {
               </div>
 
               <div>
-                <label className="mb-1 block text-xs font-medium">Brand</label>
+                <label htmlFor="garment-brand" className="mb-1 block text-xs font-medium">Brand</label>
                 <input
+                  id="garment-brand"
+                  name="garment-brand"
                   value={draft.brand}
                   onChange={(e) => setDraft((d) => ({ ...d, brand: e.target.value }))}
                   placeholder="Optional"
@@ -877,8 +901,10 @@ export default function WardrobePage() {
               </div>
 
               <div>
-                <label className="mb-1 block text-xs font-medium">Size</label>
+                <label htmlFor="garment-size" className="mb-1 block text-xs font-medium">Size</label>
                 <input
+                  id="garment-size"
+                  name="garment-size"
                   value={draft.size}
                   onChange={(e) => setDraft((d) => ({ ...d, size: e.target.value }))}
                   placeholder="M, UK 8, Free"
@@ -887,8 +913,10 @@ export default function WardrobePage() {
               </div>
 
               <div>
-                <label className="mb-1 block text-xs font-medium">Price ({state.profile.currency})</label>
+                <label htmlFor="garment-price" className="mb-1 block text-xs font-medium">Price ({state.profile.currency})</label>
                 <input
+                  id="garment-price"
+                  name="garment-price"
                   type="number"
                   min={0}
                   max={10000000}
@@ -899,8 +927,10 @@ export default function WardrobePage() {
               </div>
 
               <div>
-                <label className="mb-1 block text-xs font-medium">Purchase date</label>
+                <label htmlFor="garment-purchase-date" className="mb-1 block text-xs font-medium">Purchase date</label>
                 <input
+                  id="garment-purchase-date"
+                  name="garment-purchase-date"
                   type="date"
                   value={draft.purchase_date}
                   onChange={(e) => setDraft((d) => ({ ...d, purchase_date: e.target.value }))}
@@ -965,8 +995,10 @@ export default function WardrobePage() {
           </div>
 
           <div>
-            <label className="mb-1 block text-xs font-medium">Care / styling notes</label>
+            <label htmlFor="garment-notes" className="mb-1 block text-xs font-medium">Care / styling notes</label>
             <textarea
+              id="garment-notes"
+              name="garment-notes"
               rows={2}
               value={draft.notes}
               onChange={(e) => setDraft((d) => ({ ...d, notes: e.target.value }))}
@@ -977,8 +1009,10 @@ export default function WardrobePage() {
 
           <div className="flex flex-wrap items-center justify-between gap-3 border-t border-[#EAE6DC] pt-4">
             <div className="flex items-center gap-4 text-xs">
-              <label className="flex items-center gap-1.5 cursor-pointer">
+              <label htmlFor="garment-laundry" className="flex items-center gap-1.5 cursor-pointer">
                 <input
+                  id="garment-laundry"
+                  name="garment-laundry"
                   type="checkbox"
                   checked={draft.laundry}
                   onChange={(e) => setDraft((d) => ({ ...d, laundry: e.target.checked }))}
@@ -986,8 +1020,10 @@ export default function WardrobePage() {
                 />
                 In laundry
               </label>
-              <label className="flex items-center gap-1.5 cursor-pointer">
+              <label htmlFor="garment-favourite" className="flex items-center gap-1.5 cursor-pointer">
                 <input
+                  id="garment-favourite"
+                  name="garment-favourite"
                   type="checkbox"
                   checked={draft.favourite}
                   onChange={(e) => setDraft((d) => ({ ...d, favourite: e.target.checked }))}

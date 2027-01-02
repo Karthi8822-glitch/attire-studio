@@ -127,10 +127,12 @@ export default function ProfilePage() {
 
   const numField = (key: "height" | "shoulder" | "chest" | "waist" | "hip" | "inseam", label: string) => (
     <div>
-      <label className="mb-1 block text-xs font-medium">
+      <label htmlFor={`body-${key}`} className="mb-1 block text-xs font-medium">
         {label} ({body.unit})
       </label>
       <input
+        id={`body-${key}`}
+        name={`body-${key}`}
         type="number"
         step="0.1"
         min={0}
@@ -159,45 +161,45 @@ export default function ProfilePage() {
           <h2 className="font-serif text-2xl font-medium">Style preferences</h2>
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
             <div>
-              <label className="mb-1 block text-xs font-medium">Display name</label>
-              <input value={name} onChange={(e) => setName(e.target.value)} className="editorial-input" />
+              <label htmlFor="profile-name" className="mb-1 block text-xs font-medium">Display name</label>
+              <input id="profile-name" name="profile-name" autoComplete="name" value={name} onChange={(e) => setName(e.target.value)} className="editorial-input" />
             </div>
             <div>
-              <label className="mb-1 block text-xs font-medium">Style direction</label>
-              <select value={archetype} onChange={(e) => setArchetype(e.target.value)} className="editorial-input">
+              <label htmlFor="profile-archetype" className="mb-1 block text-xs font-medium">Style direction</label>
+              <select id="profile-archetype" name="profile-archetype" value={archetype} onChange={(e) => setArchetype(e.target.value)} className="editorial-input">
                 {STYLE_ARCHETYPES.map((a) => <option key={a}>{a}</option>)}
               </select>
             </div>
             <div>
-              <label className="mb-1 block text-xs font-medium">Wardrobe culture mix</label>
-              <select value={culture} onChange={(e) => setCulture(e.target.value as CulturePreference)} className="editorial-input">
+              <label htmlFor="profile-culture" className="mb-1 block text-xs font-medium">Wardrobe culture mix</label>
+              <select id="profile-culture" name="profile-culture" value={culture} onChange={(e) => setCulture(e.target.value as CulturePreference)} className="editorial-input">
                 {(["Balanced", "Western", "Indian", "Fusion"] as CulturePreference[]).map((c) => (
                   <option key={c}>{c}</option>
                 ))}
               </select>
             </div>
             <div>
-              <label className="mb-1 block text-xs font-medium">Preferred fit</label>
-              <select value={fit} onChange={(e) => setFit(e.target.value)} className="editorial-input">
+              <label htmlFor="profile-fit" className="mb-1 block text-xs font-medium">Preferred fit</label>
+              <select id="profile-fit" name="profile-fit" value={fit} onChange={(e) => setFit(e.target.value)} className="editorial-input">
                 {["Tailored", "Relaxed", "Oversized", "Fitted", "Draped"].map((f) => <option key={f}>{f}</option>)}
               </select>
             </div>
             <div>
-              <label className="mb-1 block text-xs font-medium">Currency</label>
-              <select value={currency} onChange={(e) => setCurrency(e.target.value as CurrencyCode)} className="editorial-input">
+              <label htmlFor="profile-currency" className="mb-1 block text-xs font-medium">Currency</label>
+              <select id="profile-currency" name="profile-currency" value={currency} onChange={(e) => setCurrency(e.target.value as CurrencyCode)} className="editorial-input">
                 {CURRENCIES.map((c) => <option key={c.code} value={c.code}>{c.label}</option>)}
               </select>
             </div>
             <div>
-              <label className="mb-1 block text-xs font-medium">Monthly budget ({currency})</label>
-              <input type="number" min={0} value={budget} onChange={(e) => setBudget(e.target.value)} className="editorial-input" />
+              <label htmlFor="profile-budget" className="mb-1 block text-xs font-medium">Monthly budget ({currency})</label>
+              <input id="profile-budget" name="profile-budget" type="number" min={0} value={budget} onChange={(e) => setBudget(e.target.value)} className="editorial-input" />
             </div>
           </div>
 
           <div>
-            <label className="mb-1 block text-xs font-medium">Home city (for live Open-Meteo weather)</label>
+            <label htmlFor="profile-city" className="mb-1 block text-xs font-medium">Home city (for live Open-Meteo weather)</label>
             <div className="flex gap-2">
-              <input value={city} onChange={(e) => setCity(e.target.value)} className="editorial-input" />
+              <input id="profile-city" name="profile-city" autoComplete="address-level2" value={city} onChange={(e) => setCity(e.target.value)} className="editorial-input" />
               <Button type="button" variant="outline" onClick={lookupCity}>
                 <MapPin className="h-4 w-4" />
                 Find
@@ -230,8 +232,10 @@ export default function ProfilePage() {
             )}
           </div>
 
-          <label className="flex items-center gap-2 text-xs text-[#4C5348] cursor-pointer">
+          <label htmlFor="profile-reduce-motion" className="flex items-center gap-2 text-xs text-[#4C5348] cursor-pointer">
             <input
+              id="profile-reduce-motion"
+              name="profile-reduce-motion"
               type="checkbox"
               checked={reduceMotion}
               onChange={(e) => setReduceMotion(e.target.checked)}
@@ -333,8 +337,10 @@ export default function ProfilePage() {
           </div>
 
           <div>
-            <label className="mb-1 block text-xs font-medium">Preferred clothing size (optional)</label>
+            <label htmlFor="body-preferred-size" className="mb-1 block text-xs font-medium">Preferred clothing size (optional)</label>
             <input
+              id="body-preferred-size"
+              name="body-preferred-size"
               value={body.preferred_size}
               onChange={(e) => setBody((p) => ({ ...p, preferred_size: e.target.value }))}
               placeholder="e.g. M, 32, UK 10"

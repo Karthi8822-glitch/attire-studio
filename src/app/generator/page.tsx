@@ -86,14 +86,16 @@ export default function GeneratorPage() {
       <div className="editorial-card mb-6 p-5">
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-5">
           <div>
-            <label className="mb-1 block text-xs font-medium">Occasion</label>
-            <select value={occasion} onChange={(e) => setOccasion(e.target.value)} className="editorial-input">
+            <label htmlFor="gen-occasion" className="mb-1 block text-xs font-medium">Occasion</label>
+            <select id="gen-occasion" name="gen-occasion" value={occasion} onChange={(e) => setOccasion(e.target.value)} className="editorial-input">
               {OCCASIONS.map((o) => <option key={o}>{o}</option>)}
             </select>
           </div>
           <div>
-            <label className="mb-1 block text-xs font-medium">Style mix</label>
+            <label htmlFor="gen-culture" className="mb-1 block text-xs font-medium">Style mix</label>
             <select
+              id="gen-culture"
+              name="gen-culture"
               value={culture}
               onChange={(e) => setCulture(e.target.value as CulturePreference)}
               className="editorial-input"
@@ -104,8 +106,10 @@ export default function GeneratorPage() {
             </select>
           </div>
           <div>
-            <label className="mb-1 block text-xs font-medium">Temp °C (optional)</label>
+            <label htmlFor="gen-temp" className="mb-1 block text-xs font-medium">Temp °C (optional)</label>
             <input
+              id="gen-temp"
+              name="gen-temp"
               type="number"
               min={-50}
               max={60}
@@ -116,8 +120,10 @@ export default function GeneratorPage() {
             />
           </div>
           <div>
-            <label className="mb-1 block text-xs font-medium">Fabric / keyword</label>
+            <label htmlFor="gen-keyword" className="mb-1 block text-xs font-medium">Fabric / keyword</label>
             <input
+              id="gen-keyword"
+              name="gen-keyword"
               value={keyword}
               onChange={(e) => setKeyword(e.target.value)}
               placeholder="Linen, kurta, olive…"
