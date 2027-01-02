@@ -15,6 +15,7 @@ import {
   type NotificationPreferences,
 } from "@/lib/notifications-engine";
 import { dateKey, formatShortDate } from "@/lib/utils";
+import { getSupabaseBrowserClient } from "@/lib/supabase/client";
 
 function urlBase64ToUint8Array(base64String: string): ArrayBuffer {
   const padding = "=".repeat((4 - (base64String.length % 4)) % 4);
@@ -35,6 +36,8 @@ const TIMEZONES = ["Asia/Kolkata", "UTC", "Europe/London", "America/New_York", "
 export default function NotificationsPage() {
   const {
     ready,
+    mode,
+    authUser,
     state,
     capabilities,
     addNotification,
@@ -61,17 +64,63 @@ export default function NotificationsPage() {
     } catch {
       // ignore storage errors
     }
-  }, []);
+    if (mode !== "supabase" || !authUser) return;
+    const supabase = getSupabaseBrowserClient();
+    if (!supabase) return;
+    (async () => {
+      const { data, error } = await supabase
+        .from("notification_preferences")
+        .select("*")
+        .eq("user_id", authUser.id)
+        .maybeSingle();
+      if (!error && data) {
+        setPrefs((prev) => ({
+          ...prev,
+          enabled: Boolean(data.enabled),
+          reminder_time: String(data.reminder_time || prev.reminder_time),
+          timezone: String(data.timezone || prev.timezone),
+          preferred_days: Array.isArray(data.preferred_days) ? data.preferred_days : prev.preferred_days,
+          default_occasion: String(data.default_occasion || prev.default_occasion),
+          use_weather: Boolean(data.use_weather),
+          use_calendar_events: Boolean(data.use_calendar_events),
+          push_enabled: Boolean(data.push_enabled),
+          last_sent_key: data.last_sent_key ? String(data.last_sent_key) : null,
+        }));
+      }
+    })();
+  }, [mode, authUser]);
 
-  function savePrefs() {
+  async function savePrefs() {
     const next = { ...prefs, updated_at: new Date().toISOString() };
     setPrefs(next);
     try {
       localStorage.setItem(PREFS_STORAGE_KEY, JSON.stringify(next));
-      toast("Notification preferences saved.", "success");
     } catch {
-      toast("Could not save preferences locally.", "error");
+      // ignore storage quota errors
     }
+    if (mode === "supabase" && authUser) {
+      const supabase = getSupabaseBrowserClient();
+      if (supabase) {
+        const { error } = await supabase.from("notification_preferences").upsert({
+          user_id: authUser.id,
+          enabled: next.enabled,
+          reminder_time: next.reminder_time,
+          timezone: next.timezone,
+          preferred_days: next.preferred_days,
+          default_occasion: next.default_occasion,
+          use_weather: next.use_weather,
+          use_calendar_events: next.use_calendar_events,
+          push_enabled: next.push_enabled,
+        });
+        if (error) {
+          toast("Saved locally, but cloud sync failed. Check database permissions.", "error");
+          return;
+        }
+        toast("Notification preferences synced to cloud.", "success");
+        return;
+      }
+    }
+    toast("Notification preferences saved.", "success");
   }
 
   function toggleDay(day: number) {
@@ -254,8 +303,8 @@ export default function NotificationsPage() {
           </div>
 
           <div>
-            <label className="mb-1.5 block text-xs font-medium">Preferred days</label>
-            <div className="flex flex-wrap gap-1.5">
+            <p id="notif-days-label" className="mb-1.5 block text-xs font-medium">Preferred days</p>
+            <div role="group" aria-labelledby="notif-days-label" className="flex flex-wrap gap-1.5">
               {DAY_LABELS.map((label, idx) => {
                 const active = prefs.preferred_days.includes(idx);
                 return (

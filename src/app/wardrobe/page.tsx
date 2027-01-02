@@ -462,6 +462,9 @@ export default function WardrobePage() {
         <>
           <input
             ref={bulkRef}
+            id="wardrobe-bulk-upload"
+            name="wardrobe-bulk-upload"
+            aria-label="Bulk upload garment photos"
             type="file"
             accept="image/jpeg,image/png,image/webp"
             multiple
@@ -682,10 +685,13 @@ export default function WardrobePage() {
                 </div>
               )}
 
-              <label className="flex cursor-pointer items-center justify-center gap-1.5 rounded-lg border border-[#DDD9CE] bg-[#FFFDF9] px-3 py-1.5 text-xs font-medium text-[#374B3B] hover:bg-[#F0ECE2]">
+              <label htmlFor="garment-photo-upload" className="flex cursor-pointer items-center justify-center gap-1.5 rounded-lg border border-[#DDD9CE] bg-[#FFFDF9] px-3 py-1.5 text-xs font-medium text-[#374B3B] hover:bg-[#F0ECE2]">
                 <Upload className="h-3.5 w-3.5" />
                 Upload photo
                 <input
+                  id="garment-photo-upload"
+                  name="garment-photo-upload"
+                  aria-label="Upload garment photo"
                   type="file"
                   accept="image/jpeg,image/png,image/webp"
                   className="hidden"

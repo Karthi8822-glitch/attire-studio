@@ -18,13 +18,14 @@ import {
 } from "@/lib/body-profile";
 import type { CulturePreference, CurrencyCode } from "@/lib/types";
 import { searchCities, type CityCandidate } from "@/lib/weather";
+import { getSupabaseBrowserClient } from "@/lib/supabase/client";
 
 const BODY_STORAGE_KEY = "wareroom-body-profile-v1";
 const CUT_OPTIONS = ["V-neck", "Mandarin collar", "Crew neck", "Camp collar", "A-line", "Straight cut", "Pleated", "Wrap"];
 const COMFORT_OPTIONS = ["Breathable fabrics", "High-rise waistbands", "Stretch ease", "Unstructured shoulders", "No tight collars"];
 
 export default function ProfilePage() {
-  const { state, mode, capabilities, updateProfile, refreshWeather, toast } = useStudio();
+  const { state, mode, authUser, capabilities, updateProfile, refreshWeather, toast } = useStudio();
   const [name, setName] = useState(state.profile.full_name);
   const [archetype, setArchetype] = useState(state.profile.style_archetype);
   const [culture, setCulture] = useState<CulturePreference>(state.profile.culture_preference);
@@ -56,7 +57,37 @@ export default function ProfilePage() {
     } catch {
       // ignore
     }
-  }, []);
+    if (mode !== "supabase" || !authUser) return;
+    const supabase = getSupabaseBrowserClient();
+    if (!supabase) return;
+    (async () => {
+      const { data, error } = await supabase
+        .from("body_profiles")
+        .select("*")
+        .eq("user_id", authUser.id)
+        .maybeSingle();
+      if (!error && data) {
+        setBody((prev) => ({
+          ...prev,
+          unit: data.unit === "in" ? "in" : "cm",
+          height: data.height !== null ? Number(data.height) : null,
+          shoulder: data.shoulder !== null ? Number(data.shoulder) : null,
+          chest: data.chest !== null ? Number(data.chest) : null,
+          waist: data.waist !== null ? Number(data.waist) : null,
+          hip: data.hip !== null ? Number(data.hip) : null,
+          inseam: data.inseam !== null ? Number(data.inseam) : null,
+          preferred_size: String(data.preferred_size || ""),
+          preferred_fit: String(data.preferred_fit || prev.preferred_fit),
+          favourite_colors: Array.isArray(data.favourite_colors) ? data.favourite_colors : [],
+          preferred_cuts: Array.isArray(data.preferred_cuts) ? data.preferred_cuts : [],
+          culture_style_notes: data.culture_style_notes || prev.culture_style_notes,
+          comfort_preferences: Array.isArray(data.comfort_preferences) ? data.comfort_preferences : [],
+          styling_goals: Array.isArray(data.styling_goals) ? data.styling_goals : [],
+          updated_at: data.updated_at ? String(data.updated_at) : undefined,
+        }));
+      }
+    })();
+  }, [mode, authUser]);
 
   const guidance = useMemo(() => buildStyleGuidance({ ...body, preferred_fit: fit }), [body, fit]);
 
@@ -75,7 +106,7 @@ export default function ProfilePage() {
     toast("Preferences saved.", "success");
   }
 
-  function saveBodyProfile() {
+  async function saveBodyProfile() {
     const next: BodyStyleProfile = {
       ...body,
       preferred_fit: fit,
@@ -84,25 +115,70 @@ export default function ProfilePage() {
     setBody(next);
     try {
       localStorage.setItem(BODY_STORAGE_KEY, JSON.stringify(next));
-      toast("Private body & style profile saved locally.", "success");
     } catch {
-      toast("Could not save profile.", "error");
+      // ignore storage quota errors
     }
+    if (mode === "supabase" && authUser) {
+      const supabase = getSupabaseBrowserClient();
+      if (supabase) {
+        const { error } = await supabase.from("body_profiles").upsert({
+          user_id: authUser.id,
+          unit: next.unit,
+          height: next.height,
+          shoulder: next.shoulder,
+          chest: next.chest,
+          waist: next.waist,
+          hip: next.hip,
+          inseam: next.inseam,
+          preferred_size: next.preferred_size,
+          preferred_fit: next.preferred_fit,
+          favourite_colors: next.favourite_colors,
+          preferred_cuts: next.preferred_cuts,
+          culture_style_notes: next.culture_style_notes,
+          comfort_preferences: next.comfort_preferences,
+          styling_goals: next.styling_goals,
+        });
+        if (error) {
+          toast("Saved locally, but cloud sync failed. Check database permissions.", "error");
+          return;
+        }
+        toast("Private body & style profile synced to cloud.", "success");
+        return;
+      }
+    }
+    toast("Private body & style profile saved locally.", "success");
   }
 
   function handleUnitSwitch(unit: MeasurementUnit) {
     setBody((prev) => convertBodyProfileUnits(prev, unit));
   }
 
-  function handleDeleteMeasurements() {
+  async function handleDeleteMeasurements() {
     const cleared = clearBodyMeasurements(body);
     setBody(cleared);
     try {
       localStorage.setItem(BODY_STORAGE_KEY, JSON.stringify(cleared));
-      toast("Measurement data deleted.", "info");
     } catch {
       // ignore
     }
+    if (mode === "supabase" && authUser) {
+      const supabase = getSupabaseBrowserClient();
+      if (supabase) {
+        await supabase
+          .from("body_profiles")
+          .update({
+            height: null,
+            shoulder: null,
+            chest: null,
+            waist: null,
+            hip: null,
+            inseam: null,
+            preferred_size: "",
+          })
+          .eq("user_id", authUser.id);
+      }
+    }
+    toast("Measurement data deleted.", "info");
   }
 
   function toggleArrayField(field: "favourite_colors" | "preferred_cuts" | "comfort_preferences", val: string) {
@@ -349,8 +425,8 @@ export default function ProfilePage() {
           </div>
 
           <div>
-            <label className="mb-1.5 block text-xs font-medium">Favourite colours</label>
-            <div className="flex flex-wrap gap-1.5">
+            <p id="body-colors-label" className="mb-1.5 block text-xs font-medium">Favourite colours</p>
+            <div role="group" aria-labelledby="body-colors-label" className="flex flex-wrap gap-1.5">
               {COLOR_NAMES.slice(0, 14).map((c) => {
                 const active = body.favourite_colors.includes(c);
                 return (
@@ -370,8 +446,8 @@ export default function ProfilePage() {
           </div>
 
           <div>
-            <label className="mb-1.5 block text-xs font-medium">Preferred cuts &amp; necklines</label>
-            <div className="flex flex-wrap gap-1.5">
+            <p id="body-cuts-label" className="mb-1.5 block text-xs font-medium">Preferred cuts &amp; necklines</p>
+            <div role="group" aria-labelledby="body-cuts-label" className="flex flex-wrap gap-1.5">
               {CUT_OPTIONS.map((c) => {
                 const active = body.preferred_cuts.includes(c);
                 return (
@@ -391,8 +467,8 @@ export default function ProfilePage() {
           </div>
 
           <div>
-            <label className="mb-1.5 block text-xs font-medium">Comfort preferences</label>
-            <div className="flex flex-wrap gap-1.5">
+            <p id="body-comfort-label" className="mb-1.5 block text-xs font-medium">Comfort preferences</p>
+            <div role="group" aria-labelledby="body-comfort-label" className="flex flex-wrap gap-1.5">
               {COMFORT_OPTIONS.map((c) => {
                 const active = body.comfort_preferences.includes(c);
                 return (
