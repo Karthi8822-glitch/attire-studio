@@ -174,8 +174,9 @@ export function scoreOutfit(
       colorSummary = `Cohesive palette (${uniqueColors.join(", ")})${hasNeutralAnchor ? " anchored by a neutral tone" : ""}.`;
       reasons.push(`Strong colour balance across ${uniqueColors.join(", ")}.`);
     } else {
-      colorSummary = `Bold contrast between ${clashes.slice(0, 2).join("; ")}.`;
-      improvements.push(`Swap one piece to a neutral (Ivory, Sand, Navy, or Espresso) to soften ${clashes[0]}.`);
+      const uniqueClashes = Array.from(new Set(clashes));
+      colorSummary = `Bold contrast between ${uniqueClashes.slice(0, 2).join("; ")}.`;
+      improvements.push(`Swap one piece to a neutral (Ivory, Sand, Navy, or Espresso) to soften ${uniqueClashes[0]}.`);
     }
   } else if (resolved.length === 1) {
     colorHarmony = 65;

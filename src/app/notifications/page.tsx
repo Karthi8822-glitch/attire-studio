@@ -32,7 +32,13 @@ export default function NotificationsPage() {
   } = useStudio();
 
   const [prefs, setPrefs] = useState<NotificationPreferences>(DEFAULT_NOTIFICATION_PREFS);
-  const [pushEnv, setPushEnv] = useState(() => detectPushEnvironment());
+  const [pushEnv, setPushEnv] = useState<ReturnType<typeof detectPushEnvironment>>({
+    supported: false,
+    permission: "unsupported",
+    isIos: false,
+    isStandalone: false,
+    needsIosInstall: false,
+  });
   const [dismissedIds, setDismissedIds] = useState<string[]>([]);
 
   useEffect(() => {
@@ -278,7 +284,7 @@ export default function NotificationsPage() {
             </Button>
             <p className="flex items-start gap-1.5 text-[10px] text-[#666C61]">
               <Info className="mt-0.5 h-3 w-3 shrink-0" />
-              Vercel Hobby cron runs once daily (`0 3 * * *` UTC) with scheduling jitter — exact-minute delivery is not guaranteed on free tiers. Sensitive personal info is excluded from notification previews.
+              Vercel Hobby cron runs once daily (<code className="rounded bg-[#EAE6DC] px-1">0 3 * * *</code> UTC) with scheduling jitter — exact-minute delivery is not guaranteed on free tiers. Sensitive personal info is excluded from notification previews.
             </p>
           </div>
         </section>

@@ -129,7 +129,7 @@ export function suggestOutfits(items: Garment[], options: SuggestOptions = {}): 
 
   const results: RecommendedOutfitDraft[] = [];
   const seenKeys = new Set<string>();
-  const labels = ["Signature Edit", "Refined Pairing", "Everyday Remix", "Atelier Pick", "Capsule Balance", "Quiet Contrast"];
+  const labels = ["Signature Edit", "Refined Pairing", "Effortless Remix", "Atelier Pick", "Capsule Balance", "Quiet Contrast"];
 
   for (let i = 0; i < count * 2 && results.length < count; i++) {
     const picked: Garment[] = [...locked];
